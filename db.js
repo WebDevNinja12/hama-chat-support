@@ -31,6 +31,9 @@ function initDb() {
       password_hash TEXT NOT NULL,
       name TEXT NOT NULL,
       role TEXT NOT NULL DEFAULT 'agent',
+      email TEXT,
+      sso_provider TEXT,
+      sso_sub TEXT,
       online INTEGER DEFAULT 0,
       created_at TEXT DEFAULT (datetime('now'))
     );
@@ -114,11 +117,18 @@ function initDb() {
   const alters = [
     'ALTER TABLE messages ADD COLUMN source_label TEXT',
     'ALTER TABLE chats ADD COLUMN is_complaint INTEGER DEFAULT 0',
-    'ALTER TABLE chats ADD COLUMN complaint_preview TEXT'
+    'ALTER TABLE chats ADD COLUMN complaint_preview TEXT',
+    'ALTER TABLE users ADD COLUMN email TEXT',
+    'ALTER TABLE users ADD COLUMN sso_provider TEXT',
+    'ALTER TABLE users ADD COLUMN sso_sub TEXT'
   ];
   for (const sql of alters) {
     try { db.exec(sql); } catch (_) {}
   }
+
+  try {
+    db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON users(email) WHERE email IS NOT NULL');
+  } catch (_) {}
 
   const greeting = db.prepare('SELECT value FROM settings WHERE key = ?').get('greeting');
   if (!greeting) {
