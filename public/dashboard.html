@@ -1,48 +1,675 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Hama Support</title><script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script><style>:root{--p:#0D7377;--pd:#095456;--a:#E85D04;--bg:#F3F4F6;--c:#fff;--t:#1F2937;--m:#6B7280;--b:#E5E7EB;--d:#DC2626}@media(prefers-color-scheme:dark){:root{--bg:#0f172a;--c:#1e293b;--t:#f1f5f9;--m:#94a3b8;--b:#334155}}*{box-sizing:border-box;margin:0;padding:0}html,body{height:100%}body{font-family:system-ui,sans-serif;background:var(--bg);color:var(--t);overflow:hidden}button,input,textarea,select{font:inherit}#login{min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:20px;background:linear-gradient(160deg,var(--p),var(--pd))}.card{background:var(--c);padding:24px;border-radius:16px;width:100%;max-width:400px;box-shadow:0 16px 40px rgba(0,0,0,.2)}.card h1{color:var(--p);font-size:1.3rem}.sub{color:var(--m);font-size:.85rem;margin:6px 0 16px}label{display:block;font-size:.8rem;font-weight:600;margin-bottom:6px}.field{position:relative;margin-bottom:12px}.field input{width:100%;padding:12px 48px 12px 12px;border:1px solid var(--b);border-radius:10px;font-size:16px;background:var(--c);color:var(--t)}.toggle-pw{position:absolute;right:8px;top:50%;transform:translateY(-50%);border:0;background:0;color:var(--m);cursor:pointer;font-size:.75rem;font-weight:600}#login-btn{width:100%;padding:12px;background:var(--p);color:#fff;border:0;border-radius:10px;font-weight:600;cursor:pointer}.err{color:var(--d);font-size:.85rem;margin-bottom:10px;display:none}.sso-btn{display:block;width:100%;padding:12px;margin-bottom:8px;border:1px solid var(--b);border-radius:10px;background:var(--c);color:var(--t);font-weight:600;cursor:pointer;text-decoration:none;text-align:center}.sso-btn:hover{border-color:var(--p)}.sso-or{text-align:center;color:var(--m);font-size:.8rem;margin:10px 0}#app{display:none;height:100dvh;flex-direction:column}header{background:var(--p);color:#fff;padding:10px 12px;display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center}.nav{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.nav button{background:rgba(255,255,255,.18);border:0;color:#fff;padding:7px 10px;border-radius:8px;cursor:pointer;font-size:.75rem;font-weight:600}.main{display:flex;flex:1;min-height:0}.sidebar{width:300px;background:var(--c);border-right:1px solid var(--b);display:flex;flex-direction:column}.tabs{display:flex;border-bottom:1px solid var(--b)}.tabs button{flex:1;padding:12px;border:0;background:0;cursor:pointer;font-weight:600;color:var(--m)}.tabs button.active{color:var(--p);box-shadow:inset 0 -2px 0 var(--p)}.list{flex:1;overflow:auto}.item{padding:12px;border-bottom:1px solid var(--b);cursor:pointer}.item.active{background:rgba(13,115,119,.1)}.item.needs_attention{border-left:4px solid var(--a)}.n{font-weight:600;font-size:.9rem}.m{font-size:.75rem;color:var(--m)}.badge{display:inline-block;font-size:.65rem;font-weight:700;padding:2px 6px;border-radius:4px;text-transform:uppercase;margin-top:4px}.badge-bot{background:#e0e7ff;color:#3730a3}.badge-needs_attention{background:#ffedd5;color:#9a3412}.badge-with_agent{background:#d1fae5;color:#065f46}.badge-resolved{background:#e5e7eb;color:#4b5563}.panel-chat{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--bg)}.panel-chat.empty{align-items:center;justify-content:center;color:var(--m)}.ch{background:var(--c);padding:10px;border-bottom:1px solid var(--b);display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between}.acts button{padding:8px 12px;border-radius:8px;border:1px solid var(--b);background:var(--c);cursor:pointer;font-size:.75rem;font-weight:600}.acts .pri{background:var(--p);color:#fff}.acts .dang{background:var(--d);color:#fff}.msgs{flex:1;overflow:auto;padding:12px}.msg{margin-bottom:12px;max-width:90%}.msg.customer{margin-right:auto}.msg.agent,.msg.bot,.msg.system{margin-left:auto}.bubble{padding:10px 12px;border-radius:14px;font-size:.9rem;line-height:1.4;white-space:pre-wrap;word-break:break-word}.msg.customer .bubble{background:var(--c);border:1px solid var(--b)}.msg.bot .bubble{background:#ccfbf1;color:#134e4a}.msg.agent .bubble{background:var(--p);color:#fff}.msg.system .bubble{background:#fef3c7;color:#92400e;font-size:.8rem;text-align:center}.meta{font-size:.7rem;color:var(--m);margin-top:3px}.src{font-size:.7rem;color:var(--a)}.compose{background:var(--c);padding:10px;border-top:1px solid var(--b);display:flex;gap:8px;flex-wrap:wrap}.compose textarea{flex:1;min-width:120px;border:1px solid var(--b);border-radius:12px;padding:10px;font-size:16px;min-height:44px;background:var(--c);color:var(--t)}.compose button{padding:12px 16px;background:var(--p);color:#fff;border:0;border-radius:12px;font-weight:600;cursor:pointer}.panel{flex:1;overflow:auto;padding:16px;display:none}.box{background:var(--c);border:1px solid var(--b);border-radius:12px;padding:14px;margin-bottom:14px}.box h3{margin-bottom:8px;font-size:.95rem}.hint{font-size:.8rem;color:var(--m);margin-bottom:8px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}.row input,.row select{padding:10px;border:1px solid var(--b);border-radius:8px;font-size:16px;background:var(--c);color:var(--t);min-height:44px}.btn{padding:10px 14px;background:var(--p);color:#fff;border:0;border-radius:8px;cursor:pointer;font-weight:600;font-size:.85rem}.btn.d{background:var(--d)}.btn.g{background:transparent;color:var(--p);border:1px solid var(--p)}.pw{position:relative;flex:1;min-width:140px}.pw input{width:100%;padding:10px 48px 10px 10px;border:1px solid var(--b);border-radius:8px;font-size:16px;background:var(--c);color:var(--t)}.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:14px}@media(min-width:640px){.stats{grid-template-columns:repeat(4,1fr)}}.st{background:var(--c);padding:14px;border-radius:12px;border:1px solid var(--b)}.st .num{font-size:1.4rem;font-weight:700;color:var(--p)}.st .lb{font-size:.75rem;color:var(--m)}table{width:100%;border-collapse:collapse;font-size:.8rem}th,td{padding:8px;border-bottom:1px solid var(--b);text-align:left}.wrap{overflow-x:auto}.warn{border-color:#FCD34D;background:rgba(253,224,71,.12)}.ai{display:inline-block;padding:6px 12px;border-radius:20px;font-size:.8rem;font-weight:600}.ai-on{background:#d1fae5;color:#065f46}.ai-off{background:#fee2e2;color:#991b1b}@media(max-width:768px){.main{flex-direction:column}.sidebar{width:100%;max-height:36vh;border-right:0;border-bottom:1px solid var(--b)}}</style></head><body>
-<div id="login"><div class="card"><h1>Hama Enterprise Ng</h1><p class="sub">Staff login only</p><div class="err" id="login-error"></div><div id="sso-box" style="display:none;margin-bottom:14px"></div><div id="password-box"><label>Username</label><div class="field"><input id="login-user" autocomplete="username" placeholder="admin"/></div><label>Password</label><div class="field"><input type="password" id="login-pass" autocomplete="current-password"/><button type="button" class="toggle-pw" data-target="login-pass">Show</button></div><button type="button" id="login-btn">Sign in</button></div></div></div>
-<div id="app"><header><h1>Hama Support</h1><div class="nav"><span id="user-name"></span><button type="button" id="btn-chats">Chats</button><button type="button" id="btn-admin" style="display:none">Admin</button><button type="button" id="btn-docs" style="display:none">Documents</button><button type="button" id="btn-password">Password</button><button type="button" id="logout-btn">Logout</button></div></header>
-<div class="main"><div class="sidebar" id="sidebar"><div class="tabs"><button type="button" class="active" data-filter="open">Open</button><button type="button" data-filter="all">All</button></div><div class="list" id="chat-list"></div></div>
-<div class="panel-chat empty" id="chat-panel"><p>Select a chat</p></div>
-<div class="panel" id="admin-panel"><h2 style="margin-bottom:12px">Admin</h2>
-<div class="box warn"><h3>Data tools</h3><p class="hint">On Render free tier, chats can disappear when the server sleeps. Use seed after a cold start.</p><div class="row"><button type="button" class="btn" id="btn-seed">Run auto-seed</button><button type="button" class="btn" id="btn-seed-pw">Seed + reset admin password</button><button type="button" class="btn d" id="btn-clear">Clear all chats</button></div><div id="seed-result" class="hint"></div></div>
-<div class="stats" id="stats"></div>
-<div class="box"><h3>Change my password</h3><div class="row"><div class="pw"><input type="password" id="cur-pass" placeholder="Current"/><button type="button" class="toggle-pw" data-target="cur-pass">Show</button></div><div class="pw"><input type="password" id="new-pass" placeholder="New"/><button type="button" class="toggle-pw" data-target="new-pass">Show</button></div><div class="pw"><input type="password" id="new-pass2" placeholder="Confirm"/><button type="button" class="toggle-pw" data-target="new-pass2">Show</button></div><button type="button" class="btn" id="btn-change-pass">Update</button></div><div id="pass-result" class="hint"></div></div>
-<div class="box"><h3>Greeting</h3><textarea id="setting-greeting" rows="2" style="width:100%;padding:10px;border:1px solid var(--b);border-radius:8px;background:var(--c);color:var(--t)"></textarea><div class="row" style="margin-top:8px"><button type="button" class="btn" id="save-greeting">Save</button></div></div>
-<div class="box"><h3>Q&A</h3><div class="row"><input id="kb-cat" placeholder="Category" style="width:100px"/><input id="kb-keywords" placeholder="keywords" style="flex:1;min-width:120px"/><input id="kb-answer" placeholder="Answer" style="flex:2;min-width:140px"/><button type="button" class="btn" id="kb-add">Add</button></div><div class="wrap"><table><thead><tr><th>Cat</th><th>Keywords</th><th>Answer</th><th></th></tr></thead><tbody id="kb-body"></tbody></table></div></div>
-<div class="box"><h3>Agents</h3><p class="hint">Passwords are hashed. Reset only.</p><div class="row"><input id="ag-user" placeholder="Username"/><div class="pw"><input type="password" id="ag-pass" placeholder="Password"/><button type="button" class="toggle-pw" data-target="ag-pass">Show</button></div><input id="ag-name" placeholder="Name"/><select id="ag-role"><option value="agent">Agent</option><option value="admin">Admin</option></select><button type="button" class="btn" id="ag-add">Add</button></div><div class="wrap"><table><thead><tr><th>Name</th><th>User</th><th>Role</th><th></th></tr></thead><tbody id="agents-body"></tbody></table></div></div></div>
-<div class="panel" id="docs-panel"><h2 style="margin-bottom:12px">Documents</h2><div class="box"><span id="ai-status" class="ai ai-off">AI…</span><p id="ai-hint" class="hint" style="margin-top:8px"></p></div>
-<div class="box"><h3>Upload</h3><p class="hint">PDF, DOCX, TXT, MD, CSV — max 20 MB</p><div class="row"><input id="up-title" placeholder="Title" style="flex:1"/><input type="file" id="up-file" accept=".pdf,.docx,.txt,.md,.csv"/><button type="button" class="btn" id="up-btn">Upload</button></div><div id="up-result" class="hint"></div></div>
-<div class="box"><h3>Note</h3><input id="note-title" placeholder="Title" style="width:100%;margin-bottom:8px;padding:10px;border:1px solid var(--b);border-radius:8px;background:var(--c);color:var(--t)"/><textarea id="note-body" rows="4" style="width:100%;padding:10px;border:1px solid var(--b);border-radius:8px;background:var(--c);color:var(--t)" placeholder="Paste text…"></textarea><div class="row" style="margin-top:8px"><button type="button" class="btn" id="note-btn">Save note</button></div><div id="note-result" class="hint"></div></div>
-<div class="box"><h3>Library</h3><div class="wrap"><table><thead><tr><th>Name</th><th>Type</th><th>Words</th><th></th></tr></thead><tbody id="docs-body"></tbody></table></div></div>
-<div class="box" id="view-box" style="display:none"><h3 id="view-title">Text</h3><div id="view-text" style="white-space:pre-wrap;max-height:40vh;overflow:auto;font-size:.85rem"></div><button type="button" class="btn" id="view-close" style="margin-top:8px;background:var(--m)">Close</button></div>
-<div class="box"><h3>Test bot</h3><div class="row"><input id="test-q" placeholder="Customer question…" style="flex:1"/><button type="button" class="btn" id="test-btn">Test</button></div><div id="test-result" class="hint"></div></div></div>
-<div class="panel" id="password-panel"><h2 style="margin-bottom:12px">Change password</h2><div class="box"><div class="row"><div class="pw"><input type="password" id="cur-pass2" placeholder="Current"/><button type="button" class="toggle-pw" data-target="cur-pass2">Show</button></div><div class="pw"><input type="password" id="new-pass2a" placeholder="New"/><button type="button" class="toggle-pw" data-target="new-pass2a">Show</button></div><div class="pw"><input type="password" id="new-pass2b" placeholder="Confirm"/><button type="button" class="btn" id="btn-change-pass2">Update</button></div><div id="pass-result2" class="hint"></div></div></div></div></div>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Hama Support · Staff</title>
+<script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+<style>
+:root{
+  --p:#0D7377;--pd:#095456;--a:#E85D04;--bg:#f1f5f9;--c:#ffffff;
+  --t:#0f172a;--m:#64748b;--b:#e2e8f0;--d:#dc2626;--ok:#059669;
+  --shadow:0 10px 40px rgba(15,23,42,.08);
+}
+@media(prefers-color-scheme:dark){
+  :root{--bg:#0b1220;--c:#111827;--t:#f8fafc;--m:#94a3b8;--b:#1f2937;--shadow:0 10px 40px rgba(0,0,0,.35)}
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:Inter,system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--t)}
+button,input,textarea,select{font:inherit}
+:focus-visible{outline:2px solid var(--p);outline-offset:2px}
+
+/* Login */
+#login{min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:24px;
+  background:radial-gradient(1200px 600px at 10% -10%,#14b8a6 0%,transparent 50%),
+             linear-gradient(160deg,var(--p),var(--pd))}
+.card{background:var(--c);padding:28px;border-radius:20px;width:100%;max-width:420px;box-shadow:var(--shadow)}
+.card h1{color:var(--p);font-size:1.4rem;letter-spacing:-.02em}
+.sub{color:var(--m);font-size:.9rem;margin:6px 0 18px}
+label{display:block;font-size:.8rem;font-weight:600;margin:0 0 6px}
+.field{position:relative;margin-bottom:12px}
+.field input{width:100%;padding:12px 48px 12px 14px;border:1px solid var(--b);border-radius:12px;
+  font-size:16px;background:var(--c);color:var(--t)}
+.toggle-pw{position:absolute;right:10px;top:50%;transform:translateY(-50%);border:0;background:0;
+  color:var(--m);cursor:pointer;font-size:.75rem;font-weight:600}
+#login-btn,.btn-primary{width:100%;padding:12px;background:var(--p);color:#fff;border:0;border-radius:12px;
+  font-weight:600;cursor:pointer}
+#login-btn:hover,.btn-primary:hover{background:var(--pd)}
+.err{color:var(--d);font-size:.85rem;margin-bottom:10px;display:none;background:#fef2f2;padding:10px;border-radius:10px}
+.sso-btn{display:block;width:100%;padding:12px;margin-bottom:8px;border:1px solid var(--b);border-radius:12px;
+  background:var(--c);color:var(--t);font-weight:600;cursor:pointer;text-decoration:none;text-align:center}
+.sso-btn:hover{border-color:var(--p);color:var(--p)}
+.sso-or{text-align:center;color:var(--m);font-size:.8rem;margin:12px 0}
+
+/* App shell */
+#app{display:none;height:100dvh;flex-direction:column}
+header{background:var(--p);color:#fff;padding:12px 16px;display:flex;flex-wrap:wrap;gap:10px;
+  justify-content:space-between;align-items:center}
+header h1{font-size:1.05rem;font-weight:700}
+.nav{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.nav span{font-size:.85rem;opacity:.95;margin-right:6px}
+.nav button{background:rgba(255,255,255,.16);border:0;color:#fff;padding:8px 12px;border-radius:10px;
+  cursor:pointer;font-size:.78rem;font-weight:600}
+.nav button:hover{background:rgba(255,255,255,.28)}
+.main{display:flex;flex:1;min-height:0}
+.sidebar{width:min(340px,100%);background:var(--c);border-right:1px solid var(--b);display:flex;flex-direction:column}
+.tabs{display:flex;border-bottom:1px solid var(--b)}
+.tabs button{flex:1;padding:12px;border:0;background:0;cursor:pointer;font-weight:600;color:var(--m)}
+.tabs button.active{color:var(--p);box-shadow:inset 0 -2px 0 var(--p)}
+.list{flex:1;overflow:auto}
+.item{padding:12px 14px;border-bottom:1px solid var(--b);cursor:pointer;transition:background .15s}
+.item:hover{background:rgba(13,115,119,.06)}
+.item.active{background:rgba(13,115,119,.12)}
+.item.needs_attention{border-left:4px solid var(--a)}
+.item.complaint{border-left:4px solid var(--d)}
+.n{font-weight:600;font-size:.9rem}
+.m{font-size:.75rem;color:var(--m);margin-top:2px}
+.badge{display:inline-block;font-size:.65rem;font-weight:700;padding:2px 7px;border-radius:999px;
+  text-transform:uppercase;margin-top:6px;letter-spacing:.02em}
+.badge-bot{background:#e0e7ff;color:#3730a3}
+.badge-needs_attention{background:#ffedd5;color:#9a3412}
+.badge-with_agent{background:#d1fae5;color:#065f46}
+.badge-resolved{background:#e5e7eb;color:#4b5563}
+.badge-complaint{background:#fee2e2;color:#991b1b;margin-left:4px}
+
+.panel-chat{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--bg)}
+.panel-chat.empty{align-items:center;justify-content:center;color:var(--m)}
+.ch{background:var(--c);padding:12px 14px;border-bottom:1px solid var(--b);
+  display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center}
+.acts{display:flex;flex-wrap:wrap;gap:6px}
+.acts button{padding:8px 12px;border-radius:10px;border:1px solid var(--b);background:var(--c);
+  cursor:pointer;font-size:.75rem;font-weight:600}
+.acts .pri{background:var(--p);color:#fff;border-color:var(--p)}
+.acts .dang{background:var(--d);color:#fff;border-color:var(--d)}
+.msgs{flex:1;overflow:auto;padding:14px}
+.msg{margin-bottom:12px;max-width:min(520px,92%)}
+.msg.customer{margin-right:auto}
+.msg.agent,.msg.bot,.msg.system{margin-left:auto}
+.bubble{padding:10px 14px;border-radius:16px;font-size:.9rem;line-height:1.45;white-space:pre-wrap;word-break:break-word}
+.msg.customer .bubble{background:var(--c);border:1px solid var(--b);border-bottom-left-radius:4px}
+.msg.bot .bubble{background:#ccfbf1;color:#134e4a;border-bottom-right-radius:4px}
+.msg.agent .bubble{background:var(--p);color:#fff;border-bottom-right-radius:4px}
+.msg.system .bubble{background:#fef3c7;color:#92400e;font-size:.8rem;text-align:center}
+.meta{font-size:.7rem;color:var(--m);margin-top:4px}
+.compose{background:var(--c);padding:12px;border-top:1px solid var(--b);display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
+.compose textarea{flex:1;min-width:140px;border:1px solid var(--b);border-radius:14px;padding:12px;
+  font-size:16px;min-height:48px;background:var(--c);color:var(--t);resize:vertical}
+.compose button{padding:12px 18px;background:var(--p);color:#fff;border:0;border-radius:12px;font-weight:600;cursor:pointer}
+
+.panel{flex:1;overflow:auto;padding:18px;display:none}
+.box{background:var(--c);border:1px solid var(--b);border-radius:16px;padding:16px;margin-bottom:14px;box-shadow:0 1px 0 rgba(0,0,0,.02)}
+.box h3{margin-bottom:8px;font-size:1rem}
+.hint{font-size:.82rem;color:var(--m);margin-bottom:8px;line-height:1.4}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.row input,.row select,textarea.input{padding:10px 12px;border:1px solid var(--b);border-radius:10px;
+  font-size:16px;background:var(--c);color:var(--t);min-height:44px}
+.btn{padding:10px 14px;background:var(--p);color:#fff;border:0;border-radius:10px;cursor:pointer;font-weight:600;font-size:.85rem}
+.btn.d{background:var(--d)}.btn.g{background:transparent;color:var(--p);border:1px solid var(--p)}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:14px}
+@media(min-width:640px){.stats{grid-template-columns:repeat(4,1fr)}}
+.st{background:var(--c);padding:14px;border-radius:14px;border:1px solid var(--b)}
+.st .num{font-size:1.5rem;font-weight:700;color:var(--p)}
+.st .lb{font-size:.75rem;color:var(--m)}
+table{width:100%;border-collapse:collapse;font-size:.82rem}
+th,td{padding:10px 8px;border-bottom:1px solid var(--b);text-align:left;vertical-align:top}
+.wrap{overflow-x:auto}
+.warn{border-color:#fcd34d;background:rgba(253,224,71,.1)}
+@media(max-width:768px){
+  .main{flex-direction:column}
+  .sidebar{width:100%;max-height:38vh;border-right:0;border-bottom:1px solid var(--b)}
+}
+</style>
+</head>
+<body>
+<div id="login">
+  <div class="card">
+    <h1>Hama Enterprise Ng</h1>
+    <p class="sub">Staff dashboard · RC 8827959</p>
+    <div class="err" id="login-error"></div>
+    <div id="sso-box" style="display:none;margin-bottom:8px"></div>
+    <div id="password-box">
+      <label for="login-user">Username</label>
+      <div class="field"><input id="login-user" autocomplete="username" placeholder="admin"/></div>
+      <label for="login-pass">Password</label>
+      <div class="field">
+        <input type="password" id="login-pass" autocomplete="current-password"/>
+        <button type="button" class="toggle-pw" data-target="login-pass">Show</button>
+      </div>
+      <button type="button" id="login-btn">Sign in</button>
+    </div>
+  </div>
+</div>
+
+<div id="app">
+  <header>
+    <h1>Hama Support</h1>
+    <div class="nav">
+      <span id="user-name"></span>
+      <button type="button" id="btn-chats">Chats</button>
+      <button type="button" id="btn-admin" style="display:none">Admin</button>
+      <button type="button" id="btn-docs" style="display:none">Documents</button>
+      <button type="button" id="btn-password">Password</button>
+      <button type="button" id="logout-btn">Logout</button>
+    </div>
+  </header>
+  <div class="main">
+    <div class="sidebar" id="sidebar">
+      <div class="tabs">
+        <button type="button" class="active" data-filter="open">Open</button>
+        <button type="button" data-filter="all">All</button>
+      </div>
+      <div class="list" id="chat-list"></div>
+    </div>
+    <div class="panel-chat empty" id="chat-panel"><p>Select a chat to reply</p></div>
+
+    <div class="panel" id="admin-panel">
+      <h2 style="margin-bottom:14px">Admin</h2>
+      <div class="box warn">
+        <h3>Data tools</h3>
+        <p class="hint">If the server slept on free tier, run seed once. Prefer <code>DATABASE_URL</code> (Neon / Vercel Postgres) so data survives restarts — see DEPLOY.md.</p>
+        <div class="row">
+          <button type="button" class="btn" id="btn-seed">Run seed</button>
+          <button type="button" class="btn" id="btn-seed-pw">Seed + reset admin password</button>
+          <button type="button" class="btn d" id="btn-clear">Clear all chats</button>
+        </div>
+        <div id="seed-result" class="hint"></div>
+      </div>
+      <div class="stats" id="stats"></div>
+      <div class="box">
+        <h3>Greeting message</h3>
+        <textarea id="setting-greeting" class="input" rows="2" style="width:100%"></textarea>
+        <div class="row" style="margin-top:8px"><button type="button" class="btn" id="save-greeting">Save greeting</button></div>
+      </div>
+      <div class="box">
+        <h3>Q&amp;A knowledge</h3>
+        <div class="row">
+          <input id="kb-cat" placeholder="Category" style="width:110px"/>
+          <input id="kb-keywords" placeholder="keywords,comma,separated" style="flex:1;min-width:120px"/>
+          <input id="kb-answer" placeholder="Answer" style="flex:2;min-width:140px"/>
+          <button type="button" class="btn" id="kb-add">Add</button>
+        </div>
+        <div class="wrap"><table><thead><tr><th>Cat</th><th>Keywords</th><th>Answer</th><th></th></tr></thead><tbody id="kb-body"></tbody></table></div>
+      </div>
+      <div class="box">
+        <h3>Agents</h3>
+        <p class="hint">Passwords are hashed. SSO users can also sign in with company Google/Microsoft.</p>
+        <div class="row">
+          <input id="ag-user" placeholder="Username"/>
+          <input type="password" id="ag-pass" placeholder="Password"/>
+          <input id="ag-name" placeholder="Name"/>
+          <select id="ag-role"><option value="agent">Agent</option><option value="admin">Admin</option></select>
+          <button type="button" class="btn" id="ag-add">Add agent</button>
+        </div>
+        <div class="wrap"><table><thead><tr><th>Name</th><th>User</th><th>Role</th><th></th></tr></thead><tbody id="agents-body"></tbody></table></div>
+      </div>
+      <div class="box">
+        <h3>Test alert email</h3>
+        <p class="hint">Needs EMAIL_API_KEY + ALERT_EMAILS on the server.</p>
+        <button type="button" class="btn" id="btn-test-alert">Send test alert</button>
+        <div id="alert-result" class="hint"></div>
+      </div>
+    </div>
+
+    <div class="panel" id="docs-panel">
+      <h2 style="margin-bottom:14px">Documents</h2>
+      <div class="box">
+        <h3>Write a note</h3>
+        <input id="note-title" class="input" placeholder="Title" style="width:100%;margin-bottom:8px"/>
+        <textarea id="note-body" class="input" rows="5" style="width:100%" placeholder="Paste policies, FAQs, price guides…"></textarea>
+        <div class="row" style="margin-top:8px"><button type="button" class="btn" id="note-btn">Save note</button></div>
+        <div id="note-result" class="hint"></div>
+      </div>
+      <div class="box">
+        <h3>Library</h3>
+        <div class="wrap"><table><thead><tr><th>Name</th><th>Type</th><th>Words</th><th></th></tr></thead><tbody id="docs-body"></tbody></table></div>
+      </div>
+      <div class="box">
+        <h3>Test bot</h3>
+        <div class="row">
+          <input id="test-q" placeholder="Customer question…" style="flex:1"/>
+          <button type="button" class="btn" id="test-btn">Test</button>
+        </div>
+        <div id="test-result" class="hint"></div>
+      </div>
+    </div>
+
+    <div class="panel" id="password-panel">
+      <h2 style="margin-bottom:14px">Change password</h2>
+      <div class="box">
+        <div class="row">
+          <input type="password" id="cur-pass2" placeholder="Current"/>
+          <input type="password" id="new-pass2a" placeholder="New"/>
+          <input type="password" id="new-pass2b" placeholder="Confirm"/>
+          <button type="button" class="btn" id="btn-change-pass2">Update</button>
+        </div>
+        <div id="pass-result2" class="hint"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script>
-let token=localStorage.getItem('hama_token'),user=null,socket=null,chats={},currentChatId=null,filter='open',pendingDelete={};
-(function handleSsoReturn(){try{const p=new URLSearchParams(location.search);const err=p.get('sso_error');if(err){const el=document.getElementById('login-error');if(el){el.textContent=err;el.style.display='block'}history.replaceState({},'',location.pathname);return}const t=p.get('sso_token');const u=p.get('sso_user');if(t&&u){token=t;user=JSON.parse(u);localStorage.setItem('hama_token',token);localStorage.setItem('hama_user',JSON.stringify(user));history.replaceState({},'',location.pathname)}}catch(e){}})();
-async function loadSsoButtons(){try{const res=await fetch('/api/auth/sso/providers');const data=await res.json();const box=document.getElementById('sso-box');const pw=document.getElementById('password-box');if(!box)return;if(data.enabled&&data.providers&&data.providers.length){box.style.display='block';box.innerHTML=data.providers.map(p=>'<a class="sso-btn" href="/api/auth/sso/'+p.id+'">'+p.label+'</a>').join('')+(data.passwordLogin!==false?'<div class="sso-or">or use password</div>':'');if(data.passwordLogin===false&&pw)pw.style.display='none'}}catch(e){}}
+let token = localStorage.getItem('hama_token');
+let user = null;
+let socket = null;
+let chats = {};
+let currentChatId = null;
+let filter = 'open';
+
+(function handleSsoReturn() {
+  try {
+    const p = new URLSearchParams(location.search);
+    const err = p.get('sso_error');
+    if (err) {
+      const el = document.getElementById('login-error');
+      el.textContent = err;
+      el.style.display = 'block';
+      history.replaceState({}, '', location.pathname);
+      return;
+    }
+    const t = p.get('sso_token');
+    const u = p.get('sso_user');
+    if (t && u) {
+      token = t;
+      user = JSON.parse(u);
+      localStorage.setItem('hama_token', token);
+      localStorage.setItem('hama_user', JSON.stringify(user));
+      history.replaceState({}, '', location.pathname);
+    }
+  } catch (e) {}
+})();
+
+async function loadSsoButtons() {
+  try {
+    const res = await fetch('/api/auth/sso/providers');
+    const data = await res.json();
+    const box = document.getElementById('sso-box');
+    const pw = document.getElementById('password-box');
+    if (!data.enabled || !data.providers || !data.providers.length) return;
+    box.style.display = 'block';
+    box.innerHTML = data.providers.map(p =>
+      '<a class="sso-btn" href="/api/auth/sso/' + p.id + '">' + p.label + '</a>'
+    ).join('') + (data.passwordLogin !== false ? '<div class="sso-or">or use password</div>' : '');
+    if (data.passwordLogin === false) pw.style.display = 'none';
+  } catch (e) {}
+}
 loadSsoButtons();
-document.addEventListener('click',e=>{const btn=e.target.closest('.toggle-pw');if(!btn)return;const input=document.getElementById(btn.dataset.target);if(!input)return;const show=input.type==='password';input.type=show?'text':'password';btn.textContent=show?'Hide':'Show'});
-const esc=s=>{const d=document.createElement('div');d.textContent=s||'';return d.innerHTML};
-const formatTime=iso=>{try{return new Date(iso).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}catch{return''}};
-const timeAgo=iso=>{const s=Math.floor((Date.now()-new Date(iso))/1000);if(s<60)return'just now';if(s<3600)return Math.floor(s/60)+'m';if(s<86400)return Math.floor(s/3600)+'h';return Math.floor(s/86400)+'d'};
-async function login(){const err=document.getElementById('login-error');err.style.display='none';try{const res=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:document.getElementById('login-user').value.trim(),password:document.getElementById('login-pass').value})});const data=await res.json();if(!res.ok)throw new Error(data.error||'Login failed');token=data.token;user=data.user;localStorage.setItem('hama_token',token);localStorage.setItem('hama_user',JSON.stringify(user));showApp()}catch(e){err.textContent=e.message;err.style.display='block'}}
-function logout(){fetch('/api/auth/logout',{method:'POST',headers:{Authorization:'Bearer '+token}});localStorage.clear();location.reload()}
-function showApp(){document.getElementById('login').style.display='none';document.getElementById('app').style.display='flex';document.getElementById('user-name').textContent=user.name+(user.role==='admin'?' · Admin':'');if(user.role==='admin'){document.getElementById('btn-admin').style.display='inline-block';document.getElementById('btn-docs').style.display='inline-block'}connectSocket()}
-function hideAll(){['sidebar','chat-panel','admin-panel','docs-panel','password-panel'].forEach(id=>document.getElementById(id).style.display='none')}
-function showChats(){hideAll();document.getElementById('sidebar').style.display='flex';document.getElementById('chat-panel').style.display='flex'}
-function connectSocket(){socket=io({auth:{token}});socket.on('chats:list',list=>{list.forEach(c=>chats[c.id]=c);renderChatList()});socket.on('chat:new',c=>{chats[c.id]=c;renderChatList()});socket.on('chat:updated',c=>{chats[c.id]=c;renderChatList();if(currentChatId===c.id)renderChatPanel(c.id)});socket.on('chat:escalated',c=>{chats[c.id]=c;renderChatList()});socket.on('message:new',msg=>{if(currentChatId===(msg.chat_id||msg.chatId))appendMsg(msg)})}
-function renderChatList(){const list=Object.values(chats).filter(c=>filter==='all'||c.status!=='resolved').sort((a,b)=>{const o={needs_attention:0,with_agent:1,bot:2,resolved:3};return(o[a.status]??9)-(o[b.status]??9)||new Date(b.updated_at)-new Date(a.updated_at)});const el=document.getElementById('chat-list');el.innerHTML=list.map(c=>`<div class="item ${c.status} ${currentChatId===c.id?'active':''}" data-id="${c.id}"><div class="n">${esc(c.customer_name||'Customer')}</div><div class="m">${esc(c.customer_contact||'')} · ${timeAgo(c.updated_at)}</div><span class="badge badge-${c.status}">${c.status.replace('_',' ')}</span></div>`).join('')||'<p style="padding:16px;color:var(--m)">No chats</p>';el.querySelectorAll('.item').forEach(i=>i.onclick=()=>openChat(i.dataset.id))}
-function openChat(id){currentChatId=id;socket.emit('chat:join',{chatId:id});socket.emit('chat:history',{chatId:id},res=>{if(res.error)return alert(res.error);chats[id]=res.chat;renderChatPanel(id,res.messages);renderChatList()})}
-function renderChatPanel(id,messages){const chat=chats[id];if(!chat)return;const panel=document.getElementById('chat-panel');panel.className='panel-chat';panel.innerHTML=`<div class="ch"><div><strong>${esc(chat.customer_name)}</strong><div style="font-size:.75rem;color:var(--m)">${esc(chat.customer_contact)} · ${chat.status.replace('_',' ')}</div></div><div class="acts">${chat.status!=='with_agent'||chat.agent_id!=user.id?'<button type="button" class="pri" onclick="takeOver(\''+id+'\')">Take over</button>':''}<button type="button" onclick="toBot('${id}')">To bot</button><button type="button" class="dang" onclick="resolveChat('${id}')">Resolve</button></div></div><div class="msgs" id="messages"></div><div class="compose"><label style="font-size:.75rem;color:var(--m)"><input type="checkbox" id="internal-note"/> Note</label><textarea id="compose-input" placeholder="Reply…"></textarea><button type="button" onclick="sendAgentMsg()">Send</button></div>`;(messages||[]).forEach(m=>appendMsg(m,document.getElementById('messages')));const ta=document.getElementById('compose-input');if(ta)ta.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendAgentMsg()}}}
-function appendMsg(msg,container){const el=container||document.getElementById('messages');if(!el)return;const div=document.createElement('div');div.className='msg '+(msg.is_internal?'system':msg.sender_type);const b=document.createElement('div');b.className='bubble';b.textContent=msg.content||'';div.appendChild(b);const meta=document.createElement('div');meta.className='meta';meta.textContent=(msg.sender_name||'')+' · '+formatTime(msg.created_at);div.appendChild(meta);if(msg.sender_type==='bot'&&msg.source_label){const s=document.createElement('div');s.className='src';s.textContent='Answered from: '+msg.source_label;div.appendChild(s)}el.appendChild(div);el.scrollTop=el.scrollHeight}
-function sendAgentMsg(){const input=document.getElementById('compose-input');const content=input.value.trim();if(!content||!currentChatId)return;socket.emit('message:send',{chatId:currentChatId,content,isInternal:document.getElementById('internal-note').checked},()=>{input.value=''})}
-window.takeOver=id=>socket.emit('chat:takeover',{chatId:id},r=>{if(r.error)alert(r.error)});window.toBot=id=>socket.emit('chat:to-bot',{chatId:id});window.resolveChat=id=>socket.emit('chat:resolve',{chatId:id});
-document.getElementById('login-btn').onclick=login;
-document.getElementById('logout-btn').onclick=logout;
-document.getElementById('btn-chats').onclick=showChats;
-document.getElementById('btn-admin').onclick=()=>{if(typeof loadAdmin==='function')loadAdmin();else showChats()};
-document.getElementById('btn-docs').onclick=()=>{if(typeof loadDocs==='function')loadDocs();else showChats()};
-document.getElementById('btn-password').onclick=()=>{hideAll();document.getElementById('password-panel').style.display='block'};
-if(token){try{user=user||JSON.parse(localStorage.getItem('hama_user')||'{}')}catch(e){user=null}fetch('/api/auth/me',{headers:{Authorization:'Bearer '+token}}).then(r=>r.ok?r.json():Promise.reject()).then(d=>{user=d.user;showApp()}).catch(()=>{localStorage.clear();token=null})}
-</script></body></html>
+
+document.addEventListener('click', e => {
+  const btn = e.target.closest('.toggle-pw');
+  if (!btn) return;
+  const input = document.getElementById(btn.dataset.target);
+  if (!input) return;
+  const show = input.type === 'password';
+  input.type = show ? 'text' : 'password';
+  btn.textContent = show ? 'Hide' : 'Show';
+});
+
+const esc = s => { const d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML; };
+const formatTime = iso => { try { return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); } catch { return ''; } };
+const timeAgo = iso => {
+  const s = Math.floor((Date.now() - new Date(iso)) / 1000);
+  if (s < 60) return 'just now';
+  if (s < 3600) return Math.floor(s / 60) + 'm';
+  if (s < 86400) return Math.floor(s / 3600) + 'h';
+  return Math.floor(s / 86400) + 'd';
+};
+
+async function login() {
+  const err = document.getElementById('login-error');
+  err.style.display = 'none';
+  try {
+    const res = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        username: document.getElementById('login-user').value.trim(),
+        password: document.getElementById('login-pass').value
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Login failed');
+    token = data.token;
+    user = data.user;
+    localStorage.setItem('hama_token', token);
+    localStorage.setItem('hama_user', JSON.stringify(user));
+    showApp();
+  } catch (e) {
+    err.textContent = e.message;
+    err.style.display = 'block';
+  }
+}
+
+function logout() {
+  fetch('/api/auth/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + token } });
+  localStorage.clear();
+  location.reload();
+}
+
+function showApp() {
+  document.getElementById('login').style.display = 'none';
+  document.getElementById('app').style.display = 'flex';
+  document.getElementById('user-name').textContent = user.name + (user.role === 'admin' ? ' · Admin' : '');
+  if (user.role === 'admin') {
+    document.getElementById('btn-admin').style.display = 'inline-block';
+    document.getElementById('btn-docs').style.display = 'inline-block';
+  }
+  connectSocket();
+}
+
+function hideAll() {
+  ['sidebar', 'chat-panel', 'admin-panel', 'docs-panel', 'password-panel'].forEach(id => {
+    document.getElementById(id).style.display = 'none';
+  });
+}
+function showChats() {
+  hideAll();
+  document.getElementById('sidebar').style.display = 'flex';
+  document.getElementById('chat-panel').style.display = 'flex';
+}
+
+function connectSocket() {
+  socket = io({ auth: { token } });
+  socket.on('chats:list', list => { list.forEach(c => chats[c.id] = c); renderChatList(); });
+  socket.on('chat:new', c => { chats[c.id] = c; renderChatList(); });
+  socket.on('chat:updated', c => {
+    chats[c.id] = c;
+    renderChatList();
+    if (currentChatId === c.id) renderChatPanel(c.id);
+  });
+  socket.on('chat:escalated', c => { chats[c.id] = c; renderChatList(); });
+  socket.on('message:new', msg => {
+    if (currentChatId === (msg.chat_id || msg.chatId)) appendMsg(msg);
+  });
+}
+
+function renderChatList() {
+  const list = Object.values(chats)
+    .filter(c => filter === 'all' || c.status !== 'resolved')
+    .sort((a, b) => {
+      const o = { needs_attention: 0, with_agent: 1, bot: 2, resolved: 3 };
+      const ca = a.is_complaint ? -1 : 0;
+      const cb = b.is_complaint ? -1 : 0;
+      if (ca !== cb) return ca - cb;
+      return (o[a.status] ?? 9) - (o[b.status] ?? 9) || new Date(b.updated_at) - new Date(a.updated_at);
+    });
+  const el = document.getElementById('chat-list');
+  el.innerHTML = list.map(c => `
+    <div class="item ${c.status} ${c.is_complaint ? 'complaint' : ''} ${currentChatId === c.id ? 'active' : ''}" data-id="${c.id}">
+      <div class="n">${esc(c.customer_name || 'Customer')}</div>
+      <div class="m">${esc(c.customer_contact || '')} · ${timeAgo(c.updated_at)}</div>
+      <span class="badge badge-${c.status}">${c.status.replace('_', ' ')}</span>
+      ${c.is_complaint ? '<span class="badge badge-complaint">Complaint</span>' : ''}
+    </div>`).join('') || '<p style="padding:16px;color:var(--m)">No chats yet</p>';
+  el.querySelectorAll('.item').forEach(i => i.onclick = () => openChat(i.dataset.id));
+}
+
+function openChat(id) {
+  currentChatId = id;
+  socket.emit('chat:join', { chatId: id });
+  socket.emit('chat:history', { chatId: id }, res => {
+    if (res.error) return alert(res.error);
+    chats[id] = res.chat;
+    renderChatPanel(id, res.messages);
+    renderChatList();
+  });
+}
+
+function renderChatPanel(id, messages) {
+  const chat = chats[id];
+  if (!chat) return;
+  const panel = document.getElementById('chat-panel');
+  panel.className = 'panel-chat';
+  const complaint = chat.is_complaint
+    ? `<div class="hint" style="color:var(--d);margin-top:4px"><strong>Complaint:</strong> ${esc(chat.complaint_preview || '')}</div>`
+    : '';
+  panel.innerHTML = `
+    <div class="ch">
+      <div>
+        <strong>${esc(chat.customer_name)}</strong>
+        <div style="font-size:.75rem;color:var(--m)">${esc(chat.customer_contact)} · ${chat.status.replace('_', ' ')}</div>
+        ${complaint}
+      </div>
+      <div class="acts">
+        ${chat.status !== 'with_agent' || chat.agent_id != user.id
+          ? `<button type="button" class="pri" onclick="takeOver('${id}')">Take over</button>` : ''}
+        <button type="button" onclick="toBot('${id}')">To bot</button>
+        <button type="button" class="dang" onclick="resolveChat('${id}')">Resolve</button>
+      </div>
+    </div>
+    <div class="msgs" id="messages"></div>
+    <div class="compose">
+      <label style="font-size:.75rem;color:var(--m)"><input type="checkbox" id="internal-note"/> Internal note</label>
+      <textarea id="compose-input" placeholder="Type a reply…"></textarea>
+      <button type="button" onclick="sendAgentMsg()">Send</button>
+    </div>`;
+  (messages || []).forEach(m => appendMsg(m, document.getElementById('messages')));
+  const ta = document.getElementById('compose-input');
+  if (ta) ta.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendAgentMsg(); } };
+}
+
+function appendMsg(msg, container) {
+  const el = container || document.getElementById('messages');
+  if (!el) return;
+  const div = document.createElement('div');
+  div.className = 'msg ' + (msg.is_internal ? 'system' : msg.sender_type);
+  const b = document.createElement('div');
+  b.className = 'bubble';
+  b.textContent = msg.content || '';
+  div.appendChild(b);
+  const meta = document.createElement('div');
+  meta.className = 'meta';
+  meta.textContent = (msg.sender_name || '') + ' · ' + formatTime(msg.created_at);
+  div.appendChild(meta);
+  el.appendChild(div);
+  el.scrollTop = el.scrollHeight;
+}
+
+function sendAgentMsg() {
+  const input = document.getElementById('compose-input');
+  const content = input.value.trim();
+  if (!content || !currentChatId) return;
+  socket.emit('message:send', {
+    chatId: currentChatId,
+    content,
+    isInternal: document.getElementById('internal-note').checked
+  }, () => { input.value = ''; });
+}
+
+window.takeOver = id => socket.emit('chat:takeover', { chatId: id }, r => { if (r.error) alert(r.error); });
+window.toBot = id => socket.emit('chat:to-bot', { chatId: id });
+window.resolveChat = id => socket.emit('chat:resolve', { chatId: id });
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, {
+    ...opts,
+    headers: {
+      Authorization: 'Bearer ' + token,
+      'Content-Type': 'application/json',
+      ...(opts.headers || {})
+    }
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Request failed');
+  return data;
+}
+
+async function loadAdmin() {
+  hideAll();
+  document.getElementById('admin-panel').style.display = 'block';
+  try {
+    const stats = await api('/api/admin/stats');
+    document.getElementById('stats').innerHTML = `
+      <div class="st"><div class="num">${stats.chatsToday}</div><div class="lb">Chats today</div></div>
+      <div class="st"><div class="num">${stats.totalChats}</div><div class="lb">Total chats</div></div>
+      <div class="st"><div class="num">${stats.escalated}</div><div class="lb">Escalated</div></div>
+      <div class="st"><div class="num">${stats.escalationRate}%</div><div class="lb">Escalation rate</div></div>`;
+    const settings = await api('/api/admin/settings');
+    document.getElementById('setting-greeting').value = settings.greeting || '';
+    const kb = await api('/api/admin/knowledge');
+    document.getElementById('kb-body').innerHTML = kb.map(k =>
+      `<tr><td>${esc(k.category)}</td><td>${esc(k.keywords)}</td><td>${esc((k.answer || '').slice(0, 80))}</td>
+       <td><button type="button" class="btn d" data-del-kb="${k.id}">Del</button></td></tr>`
+    ).join('');
+    document.querySelectorAll('[data-del-kb]').forEach(b => b.onclick = async () => {
+      await api('/api/admin/knowledge/' + b.dataset.delKb, { method: 'DELETE' });
+      loadAdmin();
+    });
+    const agents = await api('/api/admin/agents');
+    document.getElementById('agents-body').innerHTML = agents.map(a =>
+      `<tr><td>${esc(a.name)}</td><td>${esc(a.username)}</td><td>${esc(a.role)}</td>
+       <td>${a.id === user.id ? '' : `<button type="button" class="btn d" data-del-ag="${a.id}">Remove</button>`}</td></tr>`
+    ).join('');
+    document.querySelectorAll('[data-del-ag]').forEach(b => b.onclick = async () => {
+      await api('/api/admin/agents/' + b.dataset.delAg, { method: 'DELETE' });
+      loadAdmin();
+    });
+  } catch (e) {
+    document.getElementById('seed-result').textContent = e.message;
+  }
+}
+
+async function loadDocs() {
+  hideAll();
+  document.getElementById('docs-panel').style.display = 'block';
+  try {
+    const docs = await api('/api/documents');
+    const list = Array.isArray(docs) ? docs : (docs.items || []);
+    document.getElementById('docs-body').innerHTML = list.map(d =>
+      `<tr><td>${esc(d.title)}</td><td>${esc(d.kind)}</td><td>${d.word_count || 0}</td>
+       <td><button type="button" class="btn d" data-del-doc="${d.id}">Delete</button></td></tr>`
+    ).join('') || '<tr><td colspan="4">No documents yet</td></tr>';
+    document.querySelectorAll('[data-del-doc]').forEach(b => b.onclick = async () => {
+      await api('/api/documents/' + b.dataset.delDoc, { method: 'DELETE' });
+      loadDocs();
+    });
+  } catch (e) {
+    document.getElementById('note-result').textContent = e.message;
+  }
+}
+
+document.getElementById('login-btn').onclick = login;
+document.getElementById('logout-btn').onclick = logout;
+document.getElementById('btn-chats').onclick = showChats;
+document.getElementById('btn-admin').onclick = loadAdmin;
+document.getElementById('btn-docs').onclick = loadDocs;
+document.getElementById('btn-password').onclick = () => {
+  hideAll();
+  document.getElementById('password-panel').style.display = 'block';
+};
+
+document.querySelectorAll('.tabs button').forEach(b => {
+  b.onclick = () => {
+    document.querySelectorAll('.tabs button').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    filter = b.dataset.filter;
+    renderChatList();
+  };
+});
+
+document.getElementById('btn-seed').onclick = async () => {
+  try {
+    const r = await api('/api/admin/seed', { method: 'POST', body: '{}' });
+    document.getElementById('seed-result').textContent = (r.messages || [r.message || 'Done']).join(' · ');
+  } catch (e) { document.getElementById('seed-result').textContent = e.message; }
+};
+document.getElementById('btn-seed-pw').onclick = async () => {
+  try {
+    const r = await api('/api/admin/seed', { method: 'POST', body: JSON.stringify({ resetAdminPassword: true }) });
+    document.getElementById('seed-result').textContent = (r.messages || []).join(' · ');
+  } catch (e) { document.getElementById('seed-result').textContent = e.message; }
+};
+document.getElementById('btn-clear').onclick = async () => {
+  if (!confirm('Delete ALL chats and messages?')) return;
+  try {
+    const r = await api('/api/admin/chats/clear', { method: 'POST', body: '{}' });
+    document.getElementById('seed-result').textContent = r.message || 'Cleared';
+    chats = {}; renderChatList();
+  } catch (e) { document.getElementById('seed-result').textContent = e.message; }
+};
+document.getElementById('save-greeting').onclick = async () => {
+  await api('/api/admin/settings', {
+    method: 'PUT',
+    body: JSON.stringify({ greeting: document.getElementById('setting-greeting').value })
+  });
+  alert('Greeting saved');
+};
+document.getElementById('kb-add').onclick = async () => {
+  await api('/api/admin/knowledge', {
+    method: 'POST',
+    body: JSON.stringify({
+      category: document.getElementById('kb-cat').value,
+      keywords: document.getElementById('kb-keywords').value,
+      answer: document.getElementById('kb-answer').value
+    })
+  });
+  loadAdmin();
+};
+document.getElementById('ag-add').onclick = async () => {
+  await api('/api/admin/agents', {
+    method: 'POST',
+    body: JSON.stringify({
+      username: document.getElementById('ag-user').value,
+      password: document.getElementById('ag-pass').value,
+      name: document.getElementById('ag-name').value,
+      role: document.getElementById('ag-role').value
+    })
+  });
+  loadAdmin();
+};
+document.getElementById('btn-test-alert').onclick = async () => {
+  try {
+    const r = await api('/api/ops/alerts/test', { method: 'POST', body: '{}' });
+    document.getElementById('alert-result').textContent = r.message || 'Sent';
+  } catch (e) { document.getElementById('alert-result').textContent = e.message; }
+};
+document.getElementById('note-btn').onclick = async () => {
+  try {
+    await api('/api/documents/note', {
+      method: 'POST',
+      body: JSON.stringify({
+        title: document.getElementById('note-title').value,
+        content: document.getElementById('note-body').value
+      })
+    });
+    document.getElementById('note-result').textContent = 'Saved';
+    loadDocs();
+  } catch (e) { document.getElementById('note-result').textContent = e.message; }
+};
+document.getElementById('test-btn').onclick = async () => {
+  try {
+    const r = await api('/api/documents/test', {
+      method: 'POST',
+      body: JSON.stringify({ question: document.getElementById('test-q').value })
+    });
+    document.getElementById('test-result').textContent =
+      (r.verdict || '') + ' — ' + (r.answer || r.hint || JSON.stringify(r));
+  } catch (e) { document.getElementById('test-result').textContent = e.message; }
+};
+document.getElementById('btn-change-pass2').onclick = async () => {
+  const a = document.getElementById('new-pass2a').value;
+  const b = document.getElementById('new-pass2b').value;
+  if (a !== b) return document.getElementById('pass-result2').textContent = 'Passwords do not match';
+  try {
+    await api('/api/auth/change-password', {
+      method: 'POST',
+      body: JSON.stringify({
+        currentPassword: document.getElementById('cur-pass2').value,
+        newPassword: a
+      })
+    });
+    document.getElementById('pass-result2').textContent = 'Password updated';
+  } catch (e) { document.getElementById('pass-result2').textContent = e.message; }
+};
+
+if (token) {
+  try { user = user || JSON.parse(localStorage.getItem('hama_user') || '{}'); } catch (e) { user = null; }
+  fetch('/api/auth/me', { headers: { Authorization: 'Bearer ' + token } })
+    .then(r => r.ok ? r.json() : Promise.reject())
+    .then(d => { user = d.user; showApp(); })
+    .catch(() => { localStorage.clear(); token = null; });
+}
+</script>
+</body>
+</html>
