@@ -1,4 +1,3 @@
-const { DatabaseSync } = require('node:sqlite');
 const path = require('path');
 const fs = require('fs');
 const bcrypt = require('bcryptjs');
@@ -10,20 +9,36 @@ const dataDir = process.env.DATA_DIR
 if (!fs.existsSync(dataDir)) {
   fs.mkdirSync(dataDir, { recursive: true });
 }
-
 const docsPath = path.join(dataDir, 'documents');
 if (!fs.existsSync(docsPath)) fs.mkdirSync(docsPath, { recursive: true });
 
-const dbPath = path.join(dataDir, 'hama_chat.db');
-const db = new DatabaseSync(dbPath);
+const usePg = !!(process.env.DATABASE_URL && process.env.DATABASE_URL.startsWith('postgres'));
 
-db.exec('PRAGMA foreign_keys = ON;');
+let db;
+
+if (usePg) {
+  console.log('Using Postgres (DATABASE_URL) — Neon / Vercel Postgres compatible');
+  const pg = require('./db/pg_driver');
+  pg.initSchema();
+  db = {
+    prepare: (sql) => pg.prepare(sql),
+    exec: (sql) => pg.exec(sql)
+  };
+} else {
+  console.log('Using SQLite in', dataDir);
+  const { DatabaseSync } = require('node:sqlite');
+  const dbPath = path.join(dataDir, 'hama_chat.db');
+  const sqlite = new DatabaseSync(dbPath);
+  sqlite.exec('PRAGMA foreign_keys = ON;');
+  db = sqlite;
+}
 
 function isLive() {
   return process.env.NODE_ENV === 'production' || !!process.env.RENDER;
 }
 
-function initDb() {
+function initSqliteSchema() {
+  if (usePg) return;
   db.exec(`
     CREATE TABLE IF NOT EXISTS users (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -37,7 +52,6 @@ function initDb() {
       online INTEGER DEFAULT 0,
       created_at TEXT DEFAULT (datetime('now'))
     );
-
     CREATE TABLE IF NOT EXISTS chats (
       id TEXT PRIMARY KEY,
       customer_name TEXT,
@@ -52,7 +66,6 @@ function initDb() {
       updated_at TEXT DEFAULT (datetime('now')),
       FOREIGN KEY (agent_id) REFERENCES users(id)
     );
-
     CREATE TABLE IF NOT EXISTS messages (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       chat_id TEXT NOT NULL,
@@ -64,7 +77,6 @@ function initDb() {
       created_at TEXT DEFAULT (datetime('now')),
       FOREIGN KEY (chat_id) REFERENCES chats(id)
     );
-
     CREATE TABLE IF NOT EXISTS knowledge_base (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       category TEXT NOT NULL,
@@ -76,12 +88,10 @@ function initDb() {
       created_at TEXT DEFAULT (datetime('now')),
       updated_at TEXT DEFAULT (datetime('now'))
     );
-
     CREATE TABLE IF NOT EXISTS settings (
       key TEXT PRIMARY KEY,
       value TEXT NOT NULL
     );
-
     CREATE TABLE IF NOT EXISTS offline_requests (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       chat_id TEXT,
@@ -91,7 +101,6 @@ function initDb() {
       notified INTEGER DEFAULT 0,
       created_at TEXT DEFAULT (datetime('now'))
     );
-
     CREATE TABLE IF NOT EXISTS documents (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       title TEXT NOT NULL,
@@ -104,7 +113,6 @@ function initDb() {
       created_by INTEGER,
       created_at TEXT DEFAULT (datetime('now'))
     );
-
     CREATE TABLE IF NOT EXISTS document_passages (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       document_id INTEGER NOT NULL,
@@ -113,7 +121,6 @@ function initDb() {
       FOREIGN KEY (document_id) REFERENCES documents(id) ON DELETE CASCADE
     );
   `);
-
   const alters = [
     'ALTER TABLE messages ADD COLUMN source_label TEXT',
     'ALTER TABLE chats ADD COLUMN is_complaint INTEGER DEFAULT 0',
@@ -125,60 +132,49 @@ function initDb() {
   for (const sql of alters) {
     try { db.exec(sql); } catch (_) {}
   }
+}
 
+function seedIfEmpty() {
+  initSqliteSchema();
+
+  let greeting;
   try {
-    db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON users(email) WHERE email IS NOT NULL');
-  } catch (_) {}
-
-  const greeting = db.prepare('SELECT value FROM settings WHERE key = ?').get('greeting');
-  if (!greeting) {
-    db.prepare('INSERT INTO settings (key, value) VALUES (?, ?)').run(
-      'greeting',
-      'Welcome to Hama Enterprise Ng Support! How can we help you with your painting, interior or exterior design needs today?'
-    );
-    db.prepare('INSERT INTO settings (key, value) VALUES (?, ?)').run('company_name', 'Hama Enterprise Ng');
-    db.prepare('INSERT INTO settings (key, value) VALUES (?, ?)').run('working_hours', 'Monday - Saturday: 8:00 AM - 6:00 PM WAT');
-    db.prepare('INSERT INTO settings (key, value) VALUES (?, ?)').run('contact_email', 'support@hamaenterprise.ng');
-    db.prepare('INSERT INTO settings (key, value) VALUES (?, ?)').run('contact_phone', '+234 XXX XXX XXXX');
+    greeting = db.prepare('SELECT value FROM settings WHERE key = ?').get('greeting');
+  } catch (_) {
+    greeting = null;
   }
 
-  const userCount = db.prepare('SELECT COUNT(*) as c FROM users').get().c;
+  if (!greeting) {
+    try {
+      db.prepare('INSERT INTO settings (key, value) VALUES (?, ?)').run(
+        'greeting',
+        'Welcome to Hama Enterprise Ng Support! How can we help you with your painting, interior or exterior design needs today?'
+      );
+      db.prepare('INSERT INTO settings (key, value) VALUES (?, ?)').run('company_name', 'Hama Enterprise Ng');
+      db.prepare('INSERT INTO settings (key, value) VALUES (?, ?)').run('working_hours', 'Monday - Saturday: 8:00 AM - 6:00 PM WAT');
+      db.prepare('INSERT INTO settings (key, value) VALUES (?, ?)').run('contact_email', 'support@hamaenterprise.ng');
+      db.prepare('INSERT INTO settings (key, value) VALUES (?, ?)').run('contact_phone', '+234 XXX XXX XXXX');
+    } catch (_) {}
+  }
+
+  let userCount = 0;
+  try {
+    userCount = db.prepare('SELECT COUNT(*) as c FROM users').get().c;
+  } catch (_) {}
+
   if (userCount === 0) {
     console.log('No users found — creating first admin...');
     const adminPassword = process.env.ADMIN_PASSWORD || 'hama123';
-    if (isLive() && !process.env.ADMIN_PASSWORD) {
-      console.log('Admin password: hama123 (set ADMIN_PASSWORD to override)');
-    }
     const adminHash = bcrypt.hashSync(adminPassword, 10);
     db.prepare(
       'INSERT INTO users (username, password_hash, name, role) VALUES (?, ?, ?, ?)'
     ).run('admin', adminHash, 'System Admin', 'admin');
-
-    if (!isLive()) {
-      const agentHash = bcrypt.hashSync('agent123', 10);
-      db.prepare(
-        'INSERT INTO users (username, password_hash, name, role) VALUES (?, ?, ?, ?)'
-      ).run('agent1', agentHash, 'Support Agent 1', 'agent');
-    }
-
-    const kbCount = db.prepare('SELECT COUNT(*) as c FROM knowledge_base').get().c;
-    if (kbCount === 0) {
-      const kbEntries = [
-        ['services', 'services,painting,what do you do,offer,paint,interior,exterior,design', 'What services do you offer?', 'Hama Enterprise Ng (RC 8827959) offers professional painting, interior design, and exterior design services for residential, commercial, and industrial clients across Nigeria.', 10],
-        ['services', 'painting,paint,house paint,wall,ceiling', 'Do you do painting?', 'Yes! We specialize in high-quality interior and exterior painting for homes, offices, factories and commercial buildings.', 9],
-        ['quote', 'quote,price,cost,estimate,how much,pricing,quotation', 'How can I get a quote?', 'To request a free quote, please share: 1) Type of project, 2) Approximate size, 3) Location, 4) Preferred contact. An agent will follow up shortly.', 10],
-        ['hours', 'hours,working hours,open,time,when,schedule', 'What are your working hours?', 'We are available Monday to Saturday, 8:00 AM – 6:00 PM WAT.', 8],
-        ['areas', 'location,area,serve,where,city,lagos,abuja,port harcourt,nigeria', 'Which areas do you serve?', 'We primarily serve Lagos, Abuja, Port Harcourt and surrounding areas.', 10],
-        ['contact', 'contact,phone,email,call,reach,number', 'How can I contact you?', 'Leave your phone number here and an agent will call you back.', 9]
-      ];
-      const insertKb = db.prepare(
-        'INSERT INTO knowledge_base (category, keywords, question, answer, priority) VALUES (?, ?, ?, ?, ?)'
-      );
-      for (const row of kbEntries) insertKb.run(...row);
-    }
     console.log('Admin ready. Username: admin');
   }
 }
 
-initDb();
+seedIfEmpty();
+
 module.exports = db;
+module.exports.usePg = usePg;
+module.exports.dataDir = dataDir;
