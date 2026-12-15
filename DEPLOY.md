@@ -1,63 +1,104 @@
-# Deploy: Render + Vercel/Neon database
+# Split deploy: Frontend (Vercel) + API (Render) + DB (Vercel Postgres / Neon)
 
-## Important: where the app runs
+## Architecture
 
-This app uses **Socket.io** for live chat. That needs a **long-running Node server**.
+```
+Browser  →  Vercel (static UI)  →  Render (Node + Socket.io API)  →  Postgres
+              frontend/              server.js, routes/              DATABASE_URL
+```
 
-| Piece | Where |
-|-------|--------|
-| Live chat server (Node + Socket.io) | **Render** (or Railway / Fly.io) |
-| Database that survives restarts | **Neon** or **Vercel Postgres** (set `DATABASE_URL`) |
-| Optional static landing page | Vercel |
+| Piece | Host |
+|-------|------|
+| `frontend/` (dashboard, widget, pages) | **Vercel** |
+| API + Socket.io (`server.js`, `routes/`, …) | **Render** |
+| Database | **Vercel Postgres** or **Neon** (`DATABASE_URL` on Render) |
 
-**Do not host the full Socket.io server on Vercel serverless** — WebSockets are not supported the same way and chats will break.
+Do **not** run Socket.io on Vercel serverless.
 
 ---
 
-## Recommended setup (best for you)
+## 1. Database (Vercel Postgres or Neon)
 
-1. Keep the app on **Render** (as now).
-2. Create a free Postgres on **[Neon](https://neon.tech)** (works great with Vercel accounts too).
-3. Copy the connection string into Render:
+1. Create Postgres (Vercel Storage or neon.tech).
+2. Copy the connection string.
+
+---
+
+## 2. Backend on Render
+
+**Root directory:** repository root (not `frontend/`).
+
+**Build:** `npm install`  
+**Start:** `npm start`
+
+**Environment variables:**
 
 ```text
-DATABASE_URL=postgresql://user:pass@ep-xxxx.neon.tech/neondb?sslmode=require
+DATABASE_URL=postgresql://...your-vercel-or-neon...
 JWT_SECRET=long-random-string
 PUBLIC_URL=https://hama-chat-support.onrender.com
+FRONTEND_URL=https://your-frontend.vercel.app
+ADMIN_PASSWORD=hama123
 ```
 
-4. Redeploy Render. On start, tables are created automatically when `DATABASE_URL` is set.
-5. Log in, run **Seed** once if needed.
+Optional: `CORS_ORIGINS=https://your-frontend.vercel.app` (same as FRONTEND_URL is fine).
 
-Data then lives in Neon/Postgres, not on Render’s temporary disk.
-
----
-
-## Vercel Postgres
-
-1. Vercel dashboard → Storage → Create Database → Postgres  
-2. Copy `POSTGRES_URL` or `DATABASE_URL`  
-3. Paste the **same** value into **Render** env as `DATABASE_URL`  
-4. Redeploy the Render service  
-
-The chat **server** still runs on Render; only the **database** is on Vercel/Neon.
+After deploy, `https://YOUR-RENDER.onrender.com/api/health` should return JSON.
 
 ---
 
-## Env checklist
+## 3. Frontend on Vercel
+
+1. Import the same GitHub repo in Vercel.
+2. **Root Directory:** `frontend`
+3. Framework: Other (static).
+4. Edit these files **before or after** first deploy so they point at Render:
+
+- `frontend/config.js` → `fallback` URL  
+- `<meta name="hama-api-url" content="https://YOUR-RENDER.onrender.com"/>` in HTML files
+
+5. Deploy.
+
+Staff UI: `https://your-frontend.vercel.app/dashboard.html`  
+Demo: `https://your-frontend.vercel.app/widget-demo.html`
+
+---
+
+## 4. Embed widget on any site
+
+```html
+<meta name="hama-api-url" content="https://YOUR-RENDER.onrender.com"/>
+<script src="https://YOUR-VERCEL-URL/widget.js"></script>
+```
+
+Or:
+
+```html
+<script>
+  window.HAMA_API_URL = 'https://YOUR-RENDER.onrender.com';
+</script>
+<script src="https://YOUR-VERCEL-URL/widget.js"></script>
+```
+
+---
+
+## 5. SSO (optional)
+
+Google/Microsoft redirect URI (must be Render):
 
 ```text
-DATABASE_URL=...          # Neon or Vercel Postgres
-JWT_SECRET=...
-PUBLIC_URL=https://your-render-url.onrender.com
-ADMIN_PASSWORD=hama123    # first admin only
+https://YOUR-RENDER.onrender.com/api/auth/sso/callback
 ```
 
-Optional SSO, email alerts, AI keys — see `.env.example`.
+After login, users are redirected to `FRONTEND_URL/dashboard.html`.
 
 ---
 
-## UI
+## Checklist
 
-Staff dashboard: `/dashboard`  
-Customer widget: load `/widget.js` on any site  
+- [ ] `DATABASE_URL` on Render  
+- [ ] `FRONTEND_URL` on Render = your Vercel URL  
+- [ ] `frontend/config.js` + meta tags = your Render URL  
+- [ ] Health check on Render works  
+- [ ] Login on Vercel dashboard works  
+- [ ] Widget opens and gets bot reply  
