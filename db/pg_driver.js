@@ -1,6 +1,6 @@
 /**
  * Postgres driver (DATABASE_URL) with SQLite-like prepare().run/get/all.
- * Works with Neon, Vercel Postgres, Supabase, Railway.
+ * Works with Neon, Vercel Postgres, Supabase, Railway, Render.
  */
 const { Worker } = require('worker_threads');
 const fs = require('fs');
@@ -9,14 +9,25 @@ const path = require('path');
 
 function rewriteSql(sql) {
   let s = String(sql);
+
+  // SQLite → Postgres auto-increment primary keys
+  s = s.replace(/INTEGER\s+PRIMARY\s+KEY\s+AUTOINCREMENT/gi, 'SERIAL PRIMARY KEY');
+  s = s.replace(/\bAUTOINCREMENT\b/gi, '');
+
+  // SQLite datetime helpers
   s = s.replace(/datetime\('now'\)/gi, 'NOW()');
   s = s.replace(/datetime\("now"\)/gi, 'NOW()');
   s = s.replace(/datetime\('now',\s*'\-(\d+)\s+days'\)/gi, "(NOW() - INTERVAL '$1 days')");
   s = s.replace(/date\('now'\)/gi, 'CURRENT_DATE');
-  s = s.replace(/INSERT OR REPLACE INTO settings\s*\(key,\s*value\)\s*VALUES\s*\(\?,\s*\?\)/gi,
-    'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value');
+
+  // Common upsert patterns
+  s = s.replace(
+    /INSERT OR REPLACE INTO settings\s*\(key,\s*value\)\s*VALUES\s*\(\?,\s*\?\)/gi,
+    'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value'
+  );
   s = s.replace(/INSERT OR REPLACE INTO chats/gi, 'INSERT INTO chats');
-  // SQLite INSERT OR IGNORE patterns not heavily used
+  s = s.replace(/INSERT OR IGNORE INTO/gi, 'INSERT INTO');
+
   return s;
 }
 
