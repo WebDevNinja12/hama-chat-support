@@ -1,11 +1,39 @@
 /**
- * Extra tables on top of existing SQLite db: callbacks, leads, ratings,
- * unanswered questions, canned replies. Optional DATABASE_URL uses same
- * schema via a thin note — primary path remains SQLite in DATA_DIR.
+ * Extra tables: callbacks, leads, ratings, unanswered, canned replies.
+ * SQLite creates them here. Postgres already has them from db/schema_pg.sql.
  */
 const db = require('../db');
+const usePg = !!db.usePg;
 
 function initExtraTables() {
+  if (usePg) {
+    // Tables created by db/schema_pg.sql — only ensure indexes exist.
+    try {
+      db.exec('CREATE INDEX IF NOT EXISTS idx_callbacks_status ON callbacks(status)');
+      db.exec('CREATE INDEX IF NOT EXISTS idx_leads_status ON leads(status)');
+      db.exec('CREATE INDEX IF NOT EXISTS idx_unanswered_norm ON unanswered(normalized)');
+      db.exec('CREATE INDEX IF NOT EXISTS idx_chats_created ON chats(created_at)');
+    } catch (_) {}
+
+    // uploads table may be missing from older schema_pg.sql
+    try {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS uploads (
+          id TEXT PRIMARY KEY,
+          chat_id TEXT,
+          lead_id INTEGER,
+          filename TEXT,
+          mime TEXT,
+          size INTEGER,
+          path TEXT,
+          thumb_path TEXT,
+          created_at TIMESTAMPTZ DEFAULT NOW()
+        )
+      `);
+    } catch (_) {}
+    return;
+  }
+
   db.exec(`
     CREATE TABLE IF NOT EXISTS callbacks (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -102,7 +130,6 @@ function normalizeQ(q) {
     .slice(0, 200);
 }
 
-// ---- Callbacks ----
 function createCallback(row) {
   const r = db.prepare(`
     INSERT INTO callbacks (chat_id, name, phone, best_time, message, last_messages, status)
@@ -126,7 +153,8 @@ function listCallbacks(status) {
 }
 
 function countNewCallbacks() {
-  return db.prepare(`SELECT COUNT(*) as c FROM callbacks WHERE status = 'new'`).get().c;
+  const row = db.prepare(`SELECT COUNT(*) as c FROM callbacks WHERE status = 'new'`).get();
+  return row && (row.c != null ? row.c : row.C) || 0;
 }
 
 function updateCallback(id, fields) {
@@ -143,7 +171,6 @@ function updateCallback(id, fields) {
   return db.prepare('SELECT * FROM callbacks WHERE id = ?').get(id);
 }
 
-// ---- Leads ----
 function createLead(row) {
   const r = db.prepare(`
     INSERT INTO leads (chat_id, name, contact, service, property_type, location, size_info, preferred_date, notes, status)
@@ -195,7 +222,6 @@ function updateLead(id, fields) {
   return db.prepare('SELECT * FROM leads WHERE id = ?').get(id);
 }
 
-// ---- Unanswered ----
 function recordUnanswered(question, chatId) {
   const norm = normalizeQ(question);
   if (!norm || norm.length < 3) return null;
@@ -225,7 +251,6 @@ function resolveUnansweredMatching(question) {
   db.prepare(`UPDATE unanswered SET status = 'resolved' WHERE normalized = ? OR normalized LIKE ?`).run(norm, '%' + norm.slice(0, 40) + '%');
 }
 
-// ---- Ratings ----
 function saveRating({ chatId, messageId, score, comment, kind }) {
   const s = score >= 1 ? 1 : 0;
   const r = db.prepare(
@@ -247,7 +272,6 @@ function ratingStats() {
   return { byDay, lowBot };
 }
 
-// ---- Canned ----
 function listCanned(userId) {
   return db.prepare(`
     SELECT * FROM canned_replies
@@ -273,7 +297,6 @@ function expandCanned(body, vars) {
     .replace(/\{\{company\}\}/gi, vars.company || 'Hama Enterprise Ng');
 }
 
-// ---- Retention ----
 function runRetention() {
   const days = parseInt(process.env.CHAT_RETENTION_DAYS || '0', 10);
   if (!days || days < 1) return { deleted: 0 };
