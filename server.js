@@ -141,9 +141,11 @@ app.get('/', (req, res) => {
   });
 });
 
+// Staff UI: prefer Vercel frontend; keep SSO query (?sso_token=...)
 app.get(['/dashboard', '/dashboard/*'], (req, res) => {
   const fe = (process.env.FRONTEND_URL || '').replace(/\/$/, '');
-  if (fe) return res.redirect(302, fe + '/dashboard.html');
+  const qs = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
+  if (fe) return res.redirect(302, fe + '/dashboard.html' + qs);
   res.sendFile(path.join(__dirname, 'public', 'dashboard.html'));
 });
 
@@ -240,7 +242,7 @@ io.on('connection', (socket) => {
         } else {
           db.prepare(`UPDATE chats SET status = 'needs_attention', updated_at = datetime('now') WHERE id = ?`).run(chatId);
         }
-        chat = db.prepare('SELECT * FROM chats WHERE id = ?').get(chatId);
+        chat = pseudoGetChat(chatId);
         io.to('agents').emit('chat:updated', chat);
       }
       const result = db.prepare(`INSERT INTO messages (chat_id, sender_type, sender_name, content, is_internal) VALUES (?, ?, ?, ?, ?)`).run(chatId, senderType, senderName, textToStore, internal);
@@ -261,6 +263,10 @@ io.on('connection', (socket) => {
       cb?.({ error: 'Failed to send message' });
     }
   });
+
+  function pseudoGetChat(id) {
+    return db.prepare('SELECT * FROM chats WHERE id = ?').get(id);
+  }
 
   socket.on('typing:start', ({ chatId }) => {
     if (!chatId) return;
