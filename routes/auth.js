@@ -15,6 +15,16 @@ const loginLimiter = rateLimit({
   message: { error: 'Too many login attempts, please try again later' }
 });
 
+function frontendBase() {
+  return (process.env.FRONTEND_URL || process.env.PUBLIC_URL || '').replace(/\/$/, '') || '';
+}
+
+function dashboardRedirect(query) {
+  const base = frontendBase();
+  const path = base ? base + '/dashboard.html' : '/dashboard';
+  return path + (query ? (query.startsWith('?') ? query : '?' + query) : '');
+}
+
 function sign(payload, secret) {
   return crypto.createHmac('sha256', secret).update(payload).digest('hex');
 }
@@ -30,7 +40,7 @@ function safeEqual(a, b) {
   }
 }
 
-/** Central admin portal SSO → staff JWT → /dashboard */
+/** Central admin portal SSO → staff JWT → frontend dashboard */
 router.get('/central-sso', (req, res) => {
   try {
     const secret = process.env.ADMIN_SERVICE_KEY;
@@ -71,19 +81,14 @@ router.get('/central-sso', (req, res) => {
     }
 
     if (!user && process.env.ADMIN_PASSWORD) {
-      const id = uuidv4();
       const username = (process.env.ADMIN_USERNAME || 'admin').trim();
       const name = process.env.ADMIN_NAME || 'Hama Admin';
       const hash = bcrypt.hashSync(process.env.ADMIN_PASSWORD, 10);
       try {
         db.prepare(
-          `INSERT INTO users (id, username, name, role, password_hash, online) VALUES (?, ?, ?, 'admin', ?, 1)`
-        ).run(id, username, name, hash);
-      } catch {
-        db.prepare(
           `INSERT INTO users (username, name, role, password_hash, online) VALUES (?, ?, 'admin', ?, 1)`
         ).run(username, name, hash);
-      }
+      } catch (_) {}
       user =
         db.prepare('SELECT * FROM users WHERE username = ?').get(username) ||
         db.prepare('SELECT * FROM users ORDER BY id DESC LIMIT 1').get();
@@ -110,14 +115,13 @@ router.get('/central-sso', (req, res) => {
     });
 
     res.set('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
-    return res.redirect(302, '/dashboard?' + q.toString());
+    return res.redirect(302, dashboardRedirect(q.toString()));
   } catch (err) {
     console.error('[central-sso]', err);
     return res.status(500).json({ error: err.message || 'SSO failed' });
   }
 });
 
-/** Public: which SSO buttons to show */
 router.get('/sso/providers', (req, res) => {
   res.json({
     enabled: sso.enabled(),
@@ -126,7 +130,6 @@ router.get('/sso/providers', (req, res) => {
   });
 });
 
-/** Start OAuth — redirects to Google or Microsoft */
 router.get('/sso/:provider', loginLimiter, (req, res) => {
   const provider = String(req.params.provider || '').toLowerCase();
   if (!['google', 'microsoft'].includes(provider)) {
@@ -134,36 +137,35 @@ router.get('/sso/:provider', loginLimiter, (req, res) => {
   }
   const url = sso.authUrl(provider);
   if (!url) {
-    return res.status(503).send('This SSO provider is not configured. Set client id and secret in environment variables.');
+    return res.status(503).send('This SSO provider is not configured.');
   }
   res.redirect(url);
 });
 
-/** OAuth callback from IdP */
 router.get('/sso/callback', loginLimiter, async (req, res) => {
   try {
     const { code, state, error, error_description } = req.query || {};
     if (error) {
       const msg = encodeURIComponent(String(error_description || error));
-      return res.redirect('/dashboard?sso_error=' + msg);
+      return res.redirect(dashboardRedirect('sso_error=' + msg));
     }
     if (!code || !state) {
-      return res.redirect('/dashboard?sso_error=' + encodeURIComponent('Missing code from identity provider'));
+      return res.redirect(dashboardRedirect('sso_error=' + encodeURIComponent('Missing code from identity provider')));
     }
     const provider = sso.consumeState(String(state));
     if (!provider) {
-      return res.redirect('/dashboard?sso_error=' + encodeURIComponent('Login session expired. Try again.'));
+      return res.redirect(dashboardRedirect('sso_error=' + encodeURIComponent('Login session expired. Try again.')));
     }
     const result = await sso.completeLogin(provider, String(code));
     const q = new URLSearchParams({
       sso_token: result.token,
       sso_user: JSON.stringify(result.user)
     });
-    return res.redirect('/dashboard?' + q.toString());
+    return res.redirect(dashboardRedirect(q.toString()));
   } catch (err) {
     console.error('SSO callback error', err.message);
     return res.redirect(
-      '/dashboard?sso_error=' + encodeURIComponent(err.message || 'SSO login failed')
+      dashboardRedirect('sso_error=' + encodeURIComponent(err.message || 'SSO login failed'))
     );
   }
 });
