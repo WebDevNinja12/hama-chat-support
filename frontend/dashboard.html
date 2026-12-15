@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<meta name="hama-api-url" content="https://hama-chat-support.onrender.com"/>
+<title>Hama Support · Staff</title>
+<script src="/config.js"></script>
+<script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+<style>
+:root{--p:#0D7377;--pd:#095456;--a:#E85D04;--bg:#f1f5f9;--c:#fff;--t:#0f172a;--m:#64748b;--b:#e2e8f0;--d:#dc2626}
+@media(prefers-color-scheme:dark){:root{--bg:#0b1220;--c:#111827;--t:#f8fafc;--m:#94a3b8;--b:#1f2937}}
+*{box-sizing:border-box;margin:0;padding:0}html,body{height:100%}body{font-family:system-ui,sans-serif;background:var(--bg);color:var(--t)}
+#login{min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:24px;background:linear-gradient(160deg,var(--p),var(--pd))}
+.card{background:var(--c);padding:28px;border-radius:20px;width:100%;max-width:400px}
+.card h1{color:var(--p)}.sub{color:var(--m);margin:6px 0 16px;font-size:.9rem}
+label{display:block;font-size:.8rem;font-weight:600;margin-bottom:6px}
+.field{margin-bottom:12px;position:relative}
+.field input{width:100%;padding:12px;border:1px solid var(--b);border-radius:12px;font-size:16px;background:var(--c);color:var(--t)}
+#login-btn{width:100%;padding:12px;background:var(--p);color:#fff;border:0;border-radius:12px;font-weight:600;cursor:pointer}
+.err{display:none;color:var(--d);background:#fef2f2;padding:10px;border-radius:10px;margin-bottom:10px;font-size:.85rem}
+.sso-btn{display:block;width:100%;padding:12px;margin-bottom:8px;border:1px solid var(--b);border-radius:12px;text-align:center;text-decoration:none;color:var(--t);font-weight:600}
+.sso-or{text-align:center;color:var(--m);font-size:.8rem;margin:12px 0}
+#app{display:none;height:100dvh;flex-direction:column}
+header{background:var(--p);color:#fff;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+.nav button{background:rgba(255,255,255,.18);border:0;color:#fff;padding:8px 12px;border-radius:10px;cursor:pointer;font-size:.78rem;font-weight:600}
+.main{display:flex;flex:1;min-height:0}
+.sidebar{width:300px;background:var(--c);border-right:1px solid var(--b);overflow:auto}
+.item{padding:12px;border-bottom:1px solid var(--b);cursor:pointer}.item.active{background:rgba(13,115,119,.12)}
+.panel-chat{flex:1;display:flex;flex-direction:column}.empty{align-items:center;justify-content:center;color:var(--m)}
+.ch{padding:12px;background:var(--c);border-bottom:1px solid var(--b);display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.msgs{flex:1;overflow:auto;padding:12px}.msg{margin-bottom:10px;max-width:85%}.msg.customer{margin-right:auto}.msg.agent,.msg.bot{margin-left:auto}
+.bubble{padding:10px 12px;border-radius:14px;font-size:.9rem;white-space:pre-wrap}
+.msg.customer .bubble{background:var(--c);border:1px solid var(--b)}.msg.bot .bubble{background:#ccfbf1}.msg.agent .bubble{background:var(--p);color:#fff}
+.compose{display:flex;gap:8px;padding:12px;background:var(--c);border-top:1px solid var(--b)}
+.compose textarea{flex:1;border:1px solid var(--b);border-radius:12px;padding:10px;font-size:16px;background:var(--c);color:var(--t)}
+.compose button{padding:12px 16px;background:var(--p);color:#fff;border:0;border-radius:12px;font-weight:600}
+.badge{font-size:.65rem;font-weight:700;padding:2px 6px;border-radius:4px;text-transform:uppercase}
+.badge-needs_attention{background:#ffedd5;color:#9a3412}.badge-bot{background:#e0e7ff;color:#3730a3}.badge-with_agent{background:#d1fae5;color:#065f46}
+@media(max-width:768px){.main{flex-direction:column}.sidebar{width:100%;max-height:36vh}}
+</style>
+</head>
+<body>
+<div id="login"><div class="card">
+  <h1>Hama Enterprise Ng</h1>
+  <p class="sub">Staff login · API on Render</p>
+  <div class="err" id="login-error"></div>
+  <div id="sso-box" style="display:none"></div>
+  <div id="password-box">
+    <label>Username</label><div class="field"><input id="login-user" autocomplete="username"/></div>
+    <label>Password</label><div class="field"><input type="password" id="login-pass" autocomplete="current-password"/></div>
+    <button type="button" id="login-btn">Sign in</button>
+  </div>
+</div></div>
+<div id="app">
+  <header><h1>Hama Support</h1><div class="nav"><span id="user-name"></span><button type="button" id="logout-btn">Logout</button></div></header>
+  <div class="main">
+    <div class="sidebar" id="chat-list"></div>
+    <div class="panel-chat empty" id="chat-panel"><p>Select a chat</p></div>
+  </div>
+</div>
+<script>
+const API = (window.HAMA_API_URL || document.querySelector('meta[name="hama-api-url"]').content || '').replace(/\/$/, '');
+function apiUrl(p){ return API + p; }
+let token = localStorage.getItem('hama_token'), user = null, socket = null, chats = {}, currentChatId = null;
+
+(function ssoReturn(){
+  const p = new URLSearchParams(location.search);
+  if (p.get('sso_error')) {
+    const e = document.getElementById('login-error');
+    e.textContent = p.get('sso_error'); e.style.display = 'block';
+    history.replaceState({}, '', location.pathname); return;
+  }
+  if (p.get('sso_token') && p.get('sso_user')) {
+    token = p.get('sso_token'); user = JSON.parse(p.get('sso_user'));
+    localStorage.setItem('hama_token', token); localStorage.setItem('hama_user', JSON.stringify(user));
+    history.replaceState({}, '', location.pathname);
+  }
+})();
+
+fetch(apiUrl('/api/auth/sso/providers')).then(r=>r.json()).then(data=>{
+  if (!data.enabled || !data.providers || !data.providers.length) return;
+  const box = document.getElementById('sso-box');
+  box.style.display = 'block';
+  box.innerHTML = data.providers.map(p => '<a class="sso-btn" href="'+apiUrl('/api/auth/sso/'+p.id)+'">'+p.label+'</a>').join('') +
+    (data.passwordLogin !== false ? '<div class="sso-or">or password</div>' : '');
+  if (data.passwordLogin === false) document.getElementById('password-box').style.display = 'none';
+}).catch(()=>{});
+
+async function login(){
+  const err = document.getElementById('login-error'); err.style.display='none';
+  try {
+    const res = await fetch(apiUrl('/api/auth/login'), { method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ username: document.getElementById('login-user').value.trim(), password: document.getElementById('login-pass').value }) });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Login failed');
+    token = data.token; user = data.user;
+    localStorage.setItem('hama_token', token); localStorage.setItem('hama_user', JSON.stringify(user));
+    showApp();
+  } catch(e){ err.textContent = e.message; err.style.display='block'; }
+}
+function logout(){ fetch(apiUrl('/api/auth/logout'), { method:'POST', headers:{ Authorization:'Bearer '+token }}); localStorage.clear(); location.reload(); }
+function showApp(){
+  document.getElementById('login').style.display='none';
+  document.getElementById('app').style.display='flex';
+  document.getElementById('user-name').textContent = user.name + (user.role==='admin'?' · Admin':'');
+  socket = io(API, { auth:{ token }, transports:['websocket','polling'] });
+  socket.on('chats:list', list => { list.forEach(c => chats[c.id]=c); renderList(); });
+  socket.on('chat:new', c => { chats[c.id]=c; renderList(); });
+  socket.on('chat:updated', c => { chats[c.id]=c; renderList(); if (currentChatId===c.id) openChat(c.id); });
+  socket.on('message:new', msg => { if (currentChatId === (msg.chat_id||msg.chatId)) appendMsg(msg); });
+}
+function renderList(){
+  const el = document.getElementById('chat-list');
+  const list = Object.values(chats).filter(c=>c.status!=='resolved').sort((a,b)=> new Date(b.updated_at)-new Date(a.updated_at));
+  el.innerHTML = list.map(c=>`<div class="item ${currentChatId===c.id?'active':''}" data-id="${c.id}">
+    <strong>${esc(c.customer_name)}</strong><div style="font-size:.75rem;color:var(--m)">${esc(c.customer_contact)}</div>
+    <span class="badge badge-${c.status}">${c.status}</span></div>`).join('') || '<p style="padding:16px;color:var(--m)">No open chats</p>';
+  el.querySelectorAll('.item').forEach(i => i.onclick = () => openChat(i.dataset.id));
+}
+function esc(s){ const d=document.createElement('div'); d.textContent=s||''; return d.innerHTML; }
+function openChat(id){
+  currentChatId = id;
+  socket.emit('chat:join', { chatId: id });
+  socket.emit('chat:history', { chatId: id }, res => {
+    if (res.error) return alert(res.error);
+    chats[id] = res.chat;
+    const chat = res.chat;
+    const panel = document.getElementById('chat-panel');
+    panel.className = 'panel-chat';
+    panel.innerHTML = `<div class="ch"><div><strong>${esc(chat.customer_name)}</strong><div style="font-size:.75rem;color:var(--m)">${esc(chat.customer_contact)}</div></div>
+      <div><button type="button" onclick="socket.emit('chat:takeover',{chatId:'${id}'})">Take over</button>
+      <button type="button" onclick="socket.emit('chat:resolve',{chatId:'${id}'})">Resolve</button></div></div>
+      <div class="msgs" id="messages"></div>
+      <div class="compose"><textarea id="compose-input" placeholder="Reply…"></textarea><button type="button" onclick="send()">Send</button></div>`;
+    (res.messages||[]).forEach(appendMsg);
+    renderList();
+  });
+}
+function appendMsg(msg){
+  const el = document.getElementById('messages'); if (!el) return;
+  const div = document.createElement('div');
+  div.className = 'msg ' + (msg.sender_type||'bot');
+  div.innerHTML = '<div class="bubble"></div>';
+  div.querySelector('.bubble').textContent = msg.content || '';
+  el.appendChild(div); el.scrollTop = el.scrollHeight;
+}
+function send(){
+  const input = document.getElementById('compose-input');
+  const content = input.value.trim(); if (!content||!currentChatId) return;
+  socket.emit('message:send', { chatId: currentChatId, content }, () => { input.value=''; });
+}
+document.getElementById('login-btn').onclick = login;
+document.getElementById('logout-btn').onclick = logout;
+if (token) {
+  fetch(apiUrl('/api/auth/me'), { headers: { Authorization: 'Bearer '+token } })
+    .then(r => r.ok ? r.json() : Promise.reject())
+    .then(d => { user = d.user; showApp(); })
+    .catch(() => localStorage.clear());
+}
+</script>
+</body>
+</html>
