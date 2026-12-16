@@ -1,13 +1,16 @@
 /**
  * Hama Enterprise Ng - Embeddable Live Chat Widget
- * Host on Vercel; talks to Render API (window.HAMA_API_URL or meta hama-api-url).
+ * Host on Vercel; talks to Render via SUPPORT_API_URL / HAMA_API_URL / data-api.
  */
 (function () {
   'use strict';
 
   const SCRIPT = document.currentScript;
   function resolveServer() {
+    if (window.SUPPORT_API_URL) return String(window.SUPPORT_API_URL).replace(/\/$/, '');
     if (window.HAMA_API_URL) return String(window.HAMA_API_URL).replace(/\/$/, '');
+    var metaS = document.querySelector('meta[name="support-api-url"]');
+    if (metaS && metaS.getAttribute('content')) return metaS.getAttribute('content').replace(/\/$/, '');
     var meta = document.querySelector('meta[name="hama-api-url"]');
     if (meta && meta.getAttribute('content')) return meta.getAttribute('content').replace(/\/$/, '');
     if (SCRIPT && SCRIPT.getAttribute('data-api')) return SCRIPT.getAttribute('data-api').replace(/\/$/, '');
@@ -89,8 +92,6 @@
     .hama-offline-form button { background: ${BRAND.accent}; color: white; border: none; padding: 8px 14px; border-radius: 6px; cursor: pointer; }
     .hama-wa { display: none; margin-top: 8px; }
     .hama-wa a { display: block; text-align: center; background: #25D366; color: white; text-decoration: none; padding: 10px; border-radius: 8px; font-weight: 600; font-size: 14px; }
-    .hama-rate { margin-top: 10px; padding: 10px; background: #fff; border-radius: 8px; border: 1px solid ${BRAND.border}; text-align: center; }
-    .hama-rate button { margin: 4px; padding: 8px 14px; border-radius: 8px; border: 1px solid ${BRAND.border}; background: #fff; cursor: pointer; font-size: 16px; }
     @media (max-width: 480px) { #hama-chat-window { bottom: 0; right: 0; width: 100%; height: 100%; max-height: 100%; border-radius: 0; } }
   `;
   document.head.appendChild(style);
