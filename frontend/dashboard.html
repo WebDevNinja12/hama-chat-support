@@ -1,1 +1,142 @@
-SEE_FILE
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<meta name="hama-api-url" content="https://hama-chat-support.onrender.com"/>
+<title>Hama Support · Staff</title>
+<script src="/config.js"></script>
+<script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+<link rel="stylesheet" href="/dashboard.css"/>
+</head>
+<body>
+<div id="login">
+  <div class="card">
+    <h1>Hama Enterprise Ng</h1>
+    <p class="sub">Staff dashboard · RC 8827959</p>
+    <p class="sub" id="api-status" style="font-size:.75rem;margin-top:-8px"></p>
+    <div class="err" id="login-error"></div>
+    <div id="sso-box" style="display:none;margin-bottom:8px"></div>
+    <div id="password-box">
+      <label for="login-user">Username</label>
+      <div class="field"><input id="login-user" autocomplete="username" placeholder="admin"/></div>
+      <label for="login-pass">Password</label>
+      <div class="field">
+        <input type="password" id="login-pass" autocomplete="current-password"/>
+        <button type="button" class="toggle-pw" data-target="login-pass">Show</button>
+      </div>
+      <button type="button" id="login-btn">Sign in</button>
+    </div>
+  </div>
+</div>
+
+<div id="app">
+  <header>
+    <h1>Hama Support</h1>
+    <div class="nav">
+      <span id="user-name"></span>
+      <button type="button" id="btn-chats">Chats</button>
+      <button type="button" id="btn-admin" style="display:none">Admin</button>
+      <button type="button" id="btn-docs" style="display:none">Documents</button>
+      <button type="button" id="btn-password">Password</button>
+      <button type="button" id="logout-btn">Logout</button>
+    </div>
+  </header>
+  <div class="main">
+    <div class="sidebar" id="sidebar">
+      <div class="tabs">
+        <button type="button" class="active" data-filter="open">Open</button>
+        <button type="button" data-filter="all">All</button>
+      </div>
+      <div class="list" id="chat-list"></div>
+    </div>
+    <div class="panel-chat empty" id="chat-panel"><p>Select a chat to reply</p></div>
+
+    <div class="panel" id="admin-panel">
+      <h2 style="margin-bottom:14px">Admin</h2>
+      <div class="box warn">
+        <h3>Data tools</h3>
+        <p class="hint">Prefer <code>DATABASE_URL</code> (Neon / Vercel Postgres). Seed if needed after cold start.</p>
+        <div class="row">
+          <button type="button" class="btn" id="btn-seed">Run seed</button>
+          <button type="button" class="btn" id="btn-seed-pw">Seed + reset admin password</button>
+          <button type="button" class="btn d" id="btn-clear">Clear all chats</button>
+        </div>
+        <div id="seed-result" class="hint"></div>
+      </div>
+      <div class="stats" id="stats"></div>
+      <div class="box">
+        <h3>Greeting message</h3>
+        <textarea id="setting-greeting" class="input" rows="2" style="width:100%"></textarea>
+        <div class="row" style="margin-top:8px"><button type="button" class="btn" id="save-greeting">Save greeting</button></div>
+      </div>
+      <div class="box">
+        <h3>Q&amp;A knowledge</h3>
+        <div class="row">
+          <input id="kb-cat" placeholder="Category" style="width:110px"/>
+          <input id="kb-keywords" placeholder="keywords,comma,separated" style="flex:1;min-width:120px"/>
+          <input id="kb-answer" placeholder="Answer" style="flex:2;min-width:140px"/>
+          <button type="button" class="btn" id="kb-add">Add</button>
+        </div>
+        <div class="wrap"><table><thead><tr><th>Cat</th><th>Keywords</th><th>Answer</th><th></th></tr></thead><tbody id="kb-body"></tbody></table></div>
+      </div>
+      <div class="box">
+        <h3>Agents</h3>
+        <p class="hint">Passwords are hashed on the server.</p>
+        <div class="row">
+          <input id="ag-user" placeholder="Username"/>
+          <input type="password" id="ag-pass" placeholder="Password"/>
+          <input id="ag-name" placeholder="Name"/>
+          <select id="ag-role"><option value="agent">Agent</option><option value="admin">Admin</option></select>
+          <button type="button" class="btn" id="ag-add">Add agent</button>
+        </div>
+        <div class="wrap"><table><thead><tr><th>Name</th><th>User</th><th>Role</th><th></th></tr></thead><tbody id="agents-body"></tbody></table></div>
+      </div>
+      <div class="box">
+        <h3>Test alert email</h3>
+        <p class="hint">Needs EMAIL_API_KEY + ALERT_EMAILS on the server.</p>
+        <button type="button" class="btn" id="btn-test-alert">Send test alert</button>
+        <div id="alert-result" class="hint"></div>
+      </div>
+    </div>
+
+    <div class="panel" id="docs-panel">
+      <h2 style="margin-bottom:14px">Documents</h2>
+      <div class="box">
+        <h3>Write a note</h3>
+        <input id="note-title" class="input" placeholder="Title" style="width:100%;margin-bottom:8px"/>
+        <textarea id="note-body" class="input" rows="5" style="width:100%" placeholder="Paste policies, FAQs, price guides…"></textarea>
+        <div class="row" style="margin-top:8px"><button type="button" class="btn" id="note-btn">Save note</button></div>
+        <div id="note-result" class="hint"></div>
+      </div>
+      <div class="box">
+        <h3>Library</h3>
+        <div class="wrap"><table><thead><tr><th>Name</th><th>Type</th><th>Words</th><th></th></tr></thead><tbody id="docs-body"></tbody></table></div>
+      </div>
+      <div class="box">
+        <h3>Test bot</h3>
+        <div class="row">
+          <input id="test-q" placeholder="Customer question…" style="flex:1"/>
+          <button type="button" class="btn" id="test-btn">Test</button>
+        </div>
+        <div id="test-result" class="hint"></div>
+      </div>
+    </div>
+
+    <div class="panel" id="password-panel">
+      <h2 style="margin-bottom:14px">Change password</h2>
+      <div class="box">
+        <div class="row">
+          <input type="password" id="cur-pass2" placeholder="Current"/>
+          <input type="password" id="new-pass2a" placeholder="New"/>
+          <input type="password" id="new-pass2b" placeholder="Confirm"/>
+          <button type="button" class="btn" id="btn-change-pass2">Update</button>
+        </div>
+        <div id="pass-result2" class="hint"></div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="/dashboard-app.js"></script>
+</body>
+</html>
