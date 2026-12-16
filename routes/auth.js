@@ -50,130 +50,103 @@ function findUserByUsername(username) {
   }
 }
 
+/**
+ * Emergency password reset without being logged in.
+ * POST { secret, username?, password }
+ * secret must equal JWT_SECRET (or EMERGENCY_RESET_SECRET if set).
+ */
+router.post('/emergency-reset', loginLimiter, (req, res) => {
+  try {
+    const expected = process.env.EMERGENCY_RESET_SECRET || process.env.JWT_SECRET;
+    if (!expected || expected.length < 8) {
+      return res.status(503).json({ error: 'Emergency reset not configured (set JWT_SECRET)' });
+    }
+    const { secret, username, password } = req.body || {};
+    if (!secret || secret !== expected) {
+      return res.status(403).json({ error: 'Invalid reset secret' });
+    }
+    const newPass = String(password || process.env.ADMIN_PASSWORD || 'hama123');
+    if (newPass.length < 6) {
+      return res.status(400).json({ error: 'Password must be at least 6 characters' });
+    }
+    const uname = String(username || process.env.ADMIN_USERNAME || 'admin').trim();
+    const hash = bcrypt.hashSync(newPass, 10);
+    let user = findUserByUsername(uname);
+    if (!user) {
+      db.prepare(
+        'INSERT INTO users (username, password_hash, name, role) VALUES (?, ?, ?, ?)'
+      ).run(uname, hash, 'System Admin', 'admin');
+      return res.json({ success: true, message: 'Admin created', username: uname });
+    }
+    db.prepare('UPDATE users SET password_hash = ?, role = ? WHERE id = ?').run(hash, 'admin', user.id);
+    res.json({ success: true, message: 'Password reset', username: uname });
+  } catch (err) {
+    console.error('emergency-reset', err.message);
+    res.status(500).json({ error: err.message || 'Reset failed' });
+  }
+});
+
 router.get('/central-sso', (req, res) => {
   try {
     const secret = process.env.ADMIN_SERVICE_KEY;
     if (!secret) {
       return res.status(500).json({ error: 'ADMIN_SERVICE_KEY not configured on Support' });
     }
-
     const exp = String(req.query.exp || '');
     const nonce = String(req.query.nonce || '');
     const sig = String(req.query.sig || '');
-
     if (!exp || !sig) {
-      return res.status(401).json({ error: 'Missing token — open Support again from the portal' });
+      return res.status(401).json({ error: 'Missing token' });
     }
-
     const expNum = Number(exp);
-    if (!Number.isFinite(expNum)) {
-      return res.status(401).json({ error: 'Invalid token' });
+    if (!Number.isFinite(expNum) || Date.now() > expNum + 2 * 60 * 1000) {
+      return res.status(401).json({ error: 'Token expired' });
     }
-    if (Date.now() > expNum + 2 * 60 * 1000) {
-      return res.status(401).json({ error: 'Token expired — open Support again from the portal' });
-    }
-
     const payload = nonce ? `${exp}.${nonce}` : exp;
     const expected = sign(payload, secret);
-    if (!safeEqual(expected, sig)) {
-      const legacy = sign(exp, secret);
-      if (!safeEqual(legacy, sig)) {
-        return res.status(401).json({
-          error: 'Invalid signature — ADMIN_SERVICE_KEY on portal and Support must match'
-        });
-      }
+    if (!safeEqual(expected, sig) && !safeEqual(sign(exp, secret), sig)) {
+      return res.status(401).json({ error: 'Invalid signature' });
     }
-
     let user = db.prepare("SELECT * FROM users WHERE role = 'admin' ORDER BY id ASC LIMIT 1").get();
-    if (!user) {
-      user = db.prepare('SELECT * FROM users ORDER BY id ASC LIMIT 1').get();
-    }
-
-    if (!user && process.env.ADMIN_PASSWORD) {
-      const username = (process.env.ADMIN_USERNAME || 'admin').trim();
-      const name = process.env.ADMIN_NAME || 'Hama Admin';
-      const hash = bcrypt.hashSync(process.env.ADMIN_PASSWORD, 10);
-      try {
-        db.prepare(
-          `INSERT INTO users (username, name, role, password_hash, online) VALUES (?, ?, 'admin', ?, 1)`
-        ).run(username, name, hash);
-      } catch (_) {}
-      user = findUserByUsername(username);
-    }
-
-    if (!user) {
-      return res.status(500).json({
-        error: 'No staff user in Support database. Seed an admin or set ADMIN_PASSWORD.'
-      });
-    }
-
+    if (!user) user = db.prepare('SELECT * FROM users ORDER BY id ASC LIMIT 1').get();
+    if (!user) return res.status(500).json({ error: 'No staff user' });
     db.prepare('UPDATE users SET online = 1 WHERE id = ?').run(user.id);
     const token = generateToken(user);
-
     const q = new URLSearchParams({
       sso_token: token,
-      sso_user: JSON.stringify({
-        id: user.id,
-        username: user.username,
-        name: user.name,
-        role: user.role,
-        email: user.email || null
-      })
+      sso_user: JSON.stringify({ id: user.id, username: user.username, name: user.name, role: user.role, email: user.email || null })
     });
-
-    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+    res.set('Cache-Control', 'no-store');
     return res.redirect(302, dashboardRedirect(q.toString()));
   } catch (err) {
-    console.error('[central-sso]', err);
     return res.status(500).json({ error: err.message || 'SSO failed' });
   }
 });
 
 router.get('/sso/providers', (req, res) => {
-  res.json({
-    enabled: sso.enabled(),
-    providers: sso.providers(),
-    passwordLogin: process.env.SSO_PASSWORD_LOGIN !== '0'
-  });
+  res.json({ enabled: sso.enabled(), providers: sso.providers(), passwordLogin: process.env.SSO_PASSWORD_LOGIN !== '0' });
 });
 
 router.get('/sso/:provider', loginLimiter, (req, res) => {
   const provider = String(req.params.provider || '').toLowerCase();
-  if (!['google', 'microsoft'].includes(provider)) {
-    return res.status(400).send('Unknown SSO provider');
-  }
+  if (!['google', 'microsoft'].includes(provider)) return res.status(400).send('Unknown SSO provider');
   const url = sso.authUrl(provider);
-  if (!url) {
-    return res.status(503).send('This SSO provider is not configured.');
-  }
+  if (!url) return res.status(503).send('SSO provider not configured');
   res.redirect(url);
 });
 
 router.get('/sso/callback', loginLimiter, async (req, res) => {
   try {
     const { code, state, error, error_description } = req.query || {};
-    if (error) {
-      const msg = encodeURIComponent(String(error_description || error));
-      return res.redirect(dashboardRedirect('sso_error=' + msg));
-    }
-    if (!code || !state) {
-      return res.redirect(dashboardRedirect('sso_error=' + encodeURIComponent('Missing code from identity provider')));
-    }
+    if (error) return res.redirect(dashboardRedirect('sso_error=' + encodeURIComponent(String(error_description || error))));
+    if (!code || !state) return res.redirect(dashboardRedirect('sso_error=' + encodeURIComponent('Missing code')));
     const provider = sso.consumeState(String(state));
-    if (!provider) {
-      return res.redirect(dashboardRedirect('sso_error=' + encodeURIComponent('Login session expired. Try again.')));
-    }
+    if (!provider) return res.redirect(dashboardRedirect('sso_error=' + encodeURIComponent('Session expired')));
     const result = await sso.completeLogin(provider, String(code));
-    const q = new URLSearchParams({
-      sso_token: result.token,
-      sso_user: JSON.stringify(result.user)
-    });
+    const q = new URLSearchParams({ sso_token: result.token, sso_user: JSON.stringify(result.user) });
     return res.redirect(dashboardRedirect(q.toString()));
   } catch (err) {
-    console.error('SSO callback error', err.message);
-    return res.redirect(
-      dashboardRedirect('sso_error=' + encodeURIComponent(err.message || 'SSO login failed'))
-    );
+    return res.redirect(dashboardRedirect('sso_error=' + encodeURIComponent(err.message || 'SSO failed')));
   }
 });
 
@@ -181,36 +154,24 @@ router.post('/login', loginLimiter, (req, res) => {
   if (process.env.SSO_PASSWORD_LOGIN === '0' && sso.enabled()) {
     return res.status(403).json({ error: 'Password login is disabled. Use company SSO.' });
   }
-
   const { username, password } = req.body || {};
   if (!username || !password) {
     return res.status(400).json({ error: 'Username and password required' });
   }
-
   const user = findUserByUsername(username);
   if (!user || !user.password_hash || !bcrypt.compareSync(password, user.password_hash)) {
     return res.status(401).json({ error: 'Invalid credentials' });
   }
-
-  try {
-    db.prepare('UPDATE users SET online = 1 WHERE id = ?').run(user.id);
-  } catch (_) {}
-
+  try { db.prepare('UPDATE users SET online = 1 WHERE id = ?').run(user.id); } catch (_) {}
   const token = generateToken(user);
   res.json({
     token,
-    user: {
-      id: user.id,
-      username: user.username,
-      name: user.name,
-      role: user.role,
-      email: user.email || null
-    }
+    user: { id: user.id, username: user.username, name: user.name, role: user.role, email: user.email || null }
   });
 });
 
 router.post('/logout', authRequired, (req, res) => {
-  db.prepare('UPDATE users SET online = 0 WHERE id = ?').run(req.user.id);
+  try { db.prepare('UPDATE users SET online = 0 WHERE id = ?').run(req.user.id); } catch (_) {}
   res.json({ success: true });
 });
 
@@ -226,14 +187,11 @@ router.post('/change-password', authRequired, (req, res) => {
   if (newPassword.length < 6) {
     return res.status(400).json({ error: 'New password must be at least 6 characters' });
   }
-
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
   if (!user || !bcrypt.compareSync(currentPassword, user.password_hash)) {
     return res.status(401).json({ error: 'Current password is incorrect' });
   }
-
-  const hash = bcrypt.hashSync(newPassword, 10);
-  db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hash, user.id);
+  db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(bcrypt.hashSync(newPassword, 10), user.id);
   res.json({ success: true, message: 'Password updated successfully' });
 });
 
