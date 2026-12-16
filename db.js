@@ -33,10 +33,6 @@ if (usePg) {
   db = sqlite;
 }
 
-function isLive() {
-  return process.env.NODE_ENV === 'production' || !!process.env.RENDER;
-}
-
 function initSqliteSchema() {
   if (usePg) return;
   db.exec(`
@@ -134,6 +130,61 @@ function initSqliteSchema() {
   }
 }
 
+function countUsers() {
+  try {
+    const row = db.prepare('SELECT COUNT(*) as c FROM users').get();
+    if (!row) return 0;
+    const n = row.c != null ? row.c : row.count;
+    return Number(n) || 0;
+  } catch (e) {
+    console.error('countUsers failed:', e.message);
+    return 0;
+  }
+}
+
+function ensureAdmin() {
+  const username = (process.env.ADMIN_USERNAME || 'admin').trim().toLowerCase();
+  const password = process.env.ADMIN_PASSWORD || 'hama123';
+  const hash = bcrypt.hashSync(password, 10);
+  const forceReset = process.env.RESET_ADMIN_PASSWORD === '1' || process.env.RESET_ADMIN_PASSWORD === 'true';
+
+  let admin;
+  try {
+    admin = db.prepare('SELECT * FROM users WHERE lower(username) = ?').get(username);
+  } catch (_) {
+    try {
+      admin = db.prepare('SELECT * FROM users WHERE username = ?').get(username);
+    } catch (e2) {
+      console.error('Lookup admin failed:', e2.message);
+      admin = null;
+    }
+  }
+
+  if (!admin) {
+    console.log('No admin user — creating username:', username);
+    try {
+      db.prepare(
+        'INSERT INTO users (username, password_hash, name, role) VALUES (?, ?, ?, ?)'
+      ).run(username, hash, process.env.ADMIN_NAME || 'System Admin', 'admin');
+      console.log('Admin created. Login with username:', username);
+      console.log('Password is ADMIN_PASSWORD env, or default hama123 if that env is not set.');
+    } catch (e) {
+      console.error('Failed to create admin:', e.message);
+    }
+    return;
+  }
+
+  if (forceReset) {
+    try {
+      db.prepare('UPDATE users SET password_hash = ?, role = ? WHERE id = ?').run(hash, 'admin', admin.id);
+      console.log('RESET_ADMIN_PASSWORD=1 — admin password reset for:', username);
+      console.log('Remove RESET_ADMIN_PASSWORD from Render env after you log in successfully.');
+    } catch (e) {
+      console.error('Failed to reset admin password:', e.message);
+    }
+  }
+}
+
 function seedIfEmpty() {
   initSqliteSchema();
 
@@ -157,20 +208,9 @@ function seedIfEmpty() {
     } catch (_) {}
   }
 
-  let userCount = 0;
-  try {
-    userCount = db.prepare('SELECT COUNT(*) as c FROM users').get().c;
-  } catch (_) {}
-
-  if (userCount === 0) {
-    console.log('No users found — creating first admin...');
-    const adminPassword = process.env.ADMIN_PASSWORD || 'hama123';
-    const adminHash = bcrypt.hashSync(adminPassword, 10);
-    db.prepare(
-      'INSERT INTO users (username, password_hash, name, role) VALUES (?, ?, ?, ?)'
-    ).run('admin', adminHash, 'System Admin', 'admin');
-    console.log('Admin ready. Username: admin');
-  }
+  const userCount = countUsers();
+  console.log('Users in database:', userCount);
+  ensureAdmin();
 }
 
 seedIfEmpty();

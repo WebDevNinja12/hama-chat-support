@@ -40,7 +40,16 @@ function safeEqual(a, b) {
   }
 }
 
-/** Central admin portal SSO → staff JWT → frontend dashboard */
+function findUserByUsername(username) {
+  const u = String(username || '').trim();
+  if (!u) return null;
+  try {
+    return db.prepare('SELECT * FROM users WHERE lower(username) = lower(?)').get(u);
+  } catch (_) {
+    return db.prepare('SELECT * FROM users WHERE username = ?').get(u);
+  }
+}
+
 router.get('/central-sso', (req, res) => {
   try {
     const secret = process.env.ADMIN_SERVICE_KEY;
@@ -89,9 +98,7 @@ router.get('/central-sso', (req, res) => {
           `INSERT INTO users (username, name, role, password_hash, online) VALUES (?, ?, 'admin', ?, 1)`
         ).run(username, name, hash);
       } catch (_) {}
-      user =
-        db.prepare('SELECT * FROM users WHERE username = ?').get(username) ||
-        db.prepare('SELECT * FROM users ORDER BY id DESC LIMIT 1').get();
+      user = findUserByUsername(username);
     }
 
     if (!user) {
@@ -180,12 +187,14 @@ router.post('/login', loginLimiter, (req, res) => {
     return res.status(400).json({ error: 'Username and password required' });
   }
 
-  const user = db.prepare('SELECT * FROM users WHERE username = ?').get(username.trim());
-  if (!user || !bcrypt.compareSync(password, user.password_hash)) {
+  const user = findUserByUsername(username);
+  if (!user || !user.password_hash || !bcrypt.compareSync(password, user.password_hash)) {
     return res.status(401).json({ error: 'Invalid credentials' });
   }
 
-  db.prepare('UPDATE users SET online = 1 WHERE id = ?').run(user.id);
+  try {
+    db.prepare('UPDATE users SET online = 1 WHERE id = ?').run(user.id);
+  } catch (_) {}
 
   const token = generateToken(user);
   res.json({
