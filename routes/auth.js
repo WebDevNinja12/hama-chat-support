@@ -2,10 +2,10 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 const rateLimit = require('express-rate-limit');
-const { v4: uuidv4 } = require('uuid');
 const db = require('../db');
 const { generateToken, authRequired } = require('../middleware/auth');
 const sso = require('../utils/sso');
+const { assertSupportNotLocked } = require('../utils/portal-lock');
 
 const router = express.Router();
 
@@ -50,11 +50,6 @@ function findUserByUsername(username) {
   }
 }
 
-/**
- * Emergency password reset without being logged in.
- * POST { secret, username?, password }
- * secret must equal JWT_SECRET (or EMERGENCY_RESET_SECRET if set).
- */
 router.post('/emergency-reset', loginLimiter, (req, res) => {
   try {
     const expected = process.env.EMERGENCY_RESET_SECRET || process.env.JWT_SECRET;
@@ -86,8 +81,12 @@ router.post('/emergency-reset', loginLimiter, (req, res) => {
   }
 });
 
-router.get('/central-sso', (req, res) => {
+router.get('/central-sso', async (req, res) => {
   try {
+    const lock = await assertSupportNotLocked();
+    if (lock.locked) {
+      return res.status(403).json({ error: lock.message });
+    }
     const secret = process.env.ADMIN_SERVICE_KEY;
     if (!secret) {
       return res.status(500).json({ error: 'ADMIN_SERVICE_KEY not configured on Support' });
@@ -114,7 +113,13 @@ router.get('/central-sso', (req, res) => {
     const token = generateToken(user);
     const q = new URLSearchParams({
       sso_token: token,
-      sso_user: JSON.stringify({ id: user.id, username: user.username, name: user.name, role: user.role, email: user.email || null })
+      sso_user: JSON.stringify({
+        id: user.id,
+        username: user.username,
+        name: user.name,
+        role: user.role,
+        email: user.email || null
+      })
     });
     res.set('Cache-Control', 'no-store');
     return res.redirect(302, dashboardRedirect(q.toString()));
@@ -137,6 +142,10 @@ router.get('/sso/:provider', loginLimiter, (req, res) => {
 
 router.get('/sso/callback', loginLimiter, async (req, res) => {
   try {
+    const lock = await assertSupportNotLocked();
+    if (lock.locked) {
+      return res.redirect(dashboardRedirect('sso_error=' + encodeURIComponent(lock.message)));
+    }
     const { code, state, error, error_description } = req.query || {};
     if (error) return res.redirect(dashboardRedirect('sso_error=' + encodeURIComponent(String(error_description || error))));
     if (!code || !state) return res.redirect(dashboardRedirect('sso_error=' + encodeURIComponent('Missing code')));
@@ -150,7 +159,11 @@ router.get('/sso/callback', loginLimiter, async (req, res) => {
   }
 });
 
-router.post('/login', loginLimiter, (req, res) => {
+router.post('/login', loginLimiter, async (req, res) => {
+  const lock = await assertSupportNotLocked();
+  if (lock.locked) {
+    return res.status(403).json({ error: lock.message });
+  }
   if (process.env.SSO_PASSWORD_LOGIN === '0' && sso.enabled()) {
     return res.status(403).json({ error: 'Password login is disabled. Use company SSO.' });
   }
@@ -162,16 +175,26 @@ router.post('/login', loginLimiter, (req, res) => {
   if (!user || !user.password_hash || !bcrypt.compareSync(password, user.password_hash)) {
     return res.status(401).json({ error: 'Invalid credentials' });
   }
-  try { db.prepare('UPDATE users SET online = 1 WHERE id = ?').run(user.id); } catch (_) {}
+  try {
+    db.prepare('UPDATE users SET online = 1 WHERE id = ?').run(user.id);
+  } catch (_) {}
   const token = generateToken(user);
   res.json({
     token,
-    user: { id: user.id, username: user.username, name: user.name, role: user.role, email: user.email || null }
+    user: {
+      id: user.id,
+      username: user.username,
+      name: user.name,
+      role: user.role,
+      email: user.email || null
+    }
   });
 });
 
 router.post('/logout', authRequired, (req, res) => {
-  try { db.prepare('UPDATE users SET online = 0 WHERE id = ?').run(req.user.id); } catch (_) {}
+  try {
+    db.prepare('UPDATE users SET online = 0 WHERE id = ?').run(req.user.id);
+  } catch (_) {}
   res.json({ success: true });
 });
 
