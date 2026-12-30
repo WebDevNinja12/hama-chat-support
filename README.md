@@ -2,98 +2,111 @@
 
 Node.js + Express + Socket.io chat for **Hama Enterprise Ng** (RC 8827959): painting, interior and exterior design.
 
+**Architecture:** API on Render (this repo root) · optional static UI on Vercel (`frontend/`) · data in `DATA_DIR` and/or `DATABASE_URL` (Neon / Vercel Postgres).
+
+## Security (production)
+
+| Control | Behaviour |
+|---------|-----------|
+| `JWT_SECRET` | **Required** in production (min 16 chars). Process exits if missing. |
+| CORS | Only origins listed in `CORS_ORIGINS` / `FRONTEND_URL`. No `*`. Unknown origins rejected. |
+| Session | HttpOnly `agent_session` cookie + Bearer JWT |
+| Emergency reset | `EMERGENCY_RESET_SECRET` only (never `JWT_SECRET`) |
+| Passwords | Minimum **10** characters; no hardcoded production default |
+| SSO codes | Stored in DB (`sso_once_codes` / `sso_oauth_states`) — multi-instance safe |
+| Portal service key | `x-admin-service-key: ADMIN_SERVICE_KEY` |
+
+### CSP residual risk
+
+The **embeddable widget** is loaded on third-party sites, so the API cannot enforce a strict Content-Security-Policy on host pages. Helmet CSP is intentionally not forced on the API (`contentSecurityPolicy: false`) so JSON + Socket.io clients are not broken. Residual risks:
+
+- Host pages that embed the widget should set their own CSP (`script-src` limited to your Vercel origin).
+- Prefer loading `widget.js` only from your known frontend origin.
+- Dashboard (first-party) can use stricter browser defaults; API responses remain JSON.
+
 ## Features
 
-- Customer widget (name + phone/email, privacy consent, quick replies)
-- Bot answers from admin Q&A + uploaded documents (optional Anthropic AI)
+- Customer widget (privacy consent, quick replies, offline call-back)
+- Bot from Q&A + documents (optional Anthropic)
 - Agent dashboard (take over, notes, resolve)
-- Documents library, editable AI instructions
-- Privacy guard (cards / passwords masked)
-- Complaint handling + honest offline handover
-- Staff email alerts (Resend or Brevo over HTTPS)
-- Call-back list when no agent is online
-- Quote request flow → leads (no prices in chat)
-- Ratings after resolve
-- Spam protection (honeypot, rate limits, blocks)
-- Backup / CSV export
-- WhatsApp button (admin-configured)
+- Documents, instructions, privacy guard
+- Staff alerts (Resend/Brevo), ratings, spam protection
+- Enterprise portal hooks: list / revoke agents
 
 ## Quick start
 
 ```bash
 npm install
-cp .env.example .env   # set JWT_SECRET
+cp .env.example .env   # set JWT_SECRET, CORS_ORIGINS, ADMIN_PASSWORD
+ADMIN_PASSWORD='your-long-password' npm run seed
 npm start
 ```
 
-- Dashboard: http://localhost:3000/dashboard  
-- Widget demo: http://localhost:3000/widget-demo.html  
-- Default admin: `admin` / `hama123` (change after login)
+- Health: `GET /api/health`
+- Dashboard: configure `FRONTEND_URL` or use `/dashboard`
+- Widget: `<script src="https://YOUR_FRONTEND/widget.js" data-api="https://YOUR_API"></script>`
 
 ## Environment variables
 
 | Variable | Purpose |
 |----------|---------|
-| `PORT` | Server port (default 3000) |
-| `JWT_SECRET` | Required for agent login tokens |
-| `DATA_DIR` | Folder for SQLite DB, uploads, instructions (use `/var/data` on Render disk) |
-| `ADMIN_PASSWORD` | Initial admin password when DB is empty |
-| `ANTHROPIC_API_KEY` | Optional AI-written replies |
-| `ANTHROPIC_MODEL` | Optional model id |
-| `AI_DAILY_LIMIT` | Max AI replies per day (default 300) |
-| `DATABASE_URL` | Optional Postgres URL (Neon/Supabase). App still uses SQLite in `DATA_DIR` by default for free Render; point a disk at `DATA_DIR` or use external Postgres for durability. |
-| `EMAIL_PROVIDER` | `resend` (default) or `brevo` |
-| `EMAIL_API_KEY` | API key for email provider |
-| `EMAIL_FROM` | From address |
-| `ALERT_EMAILS` | Comma-separated staff emails |
-| `PUBLIC_URL` | Public site URL (for links in alerts) |
-| `WHATSAPP_TOKEN` / `WHATSAPP_TO` / `WHATSAPP_PHONE_ID` | Optional WhatsApp Cloud alerts |
-| `CHAT_RETENTION_DAYS` | Auto-delete chats older than N days (0 = keep) |
-| `MAX_MESSAGE_LENGTH` | Default 2000 |
-| `MAX_CHATS_PER_IP_HOUR` | Default 10 |
+| `JWT_SECRET` | **Required** production (min 16) |
+| `EMERGENCY_RESET_SECRET` | Dedicated reset secret (min 16) |
+| `CORS_ORIGINS` / `FRONTEND_URL` | Allowed browser origins |
+| `PUBLIC_URL` | Public API URL (alerts, SSO callback) |
+| `SUPPORT_API_URL` | Frontend env pointing at this API |
+| `ADMIN_SERVICE_KEY` | Portal ↔ Support shared key |
+| `ADMIN_PASSWORD` | Bootstrap only (min 10); never a code default |
+| `DATA_DIR` | SQLite + uploads (e.g. `/var/data`) |
+| `DATABASE_URL` | Postgres (Neon/Supabase) |
+| `CHAT_RETENTION_DAYS` | Auto-delete old chats (0 = keep) |
+| `EMAIL_*` / `ALERT_EMAILS` | Staff alerts |
+| `ANTHROPIC_API_KEY` | Optional AI replies |
 
-### Free Render + durable data
+## Enterprise portal API
 
-Render free disks are limited; free Render Postgres expires after ~30 days.
+Base: `SUPPORT_API_URL` (this API). Header: `x-admin-service-key: <ADMIN_SERVICE_KEY>`
 
-1. **Recommended on free tier:** attach a **persistent disk** and set `DATA_DIR=/var/data`.  
-2. **Or** create a free **Neon** or **Supabase** Postgres and set `DATABASE_URL` (keep backups).  
-3. Set `PUBLIC_URL` to your Render URL for alert links.
+```http
+GET  /api/enterprise/users
+GET  /api/admin/enterprise/users   # alias
+POST /api/enterprise/users
+     { "email": "agent@company.com", "action": "REVOKE" | "REACTIVATE" }
+```
 
-### Email alerts (no SMTP)
+## Ops
 
-Free Render blocks SMTP ports. Use Resend or Brevo HTTPS APIs:
+### Health
+
+`GET /api/health` → `{ status: "ok", company, time }`
+
+### Retention
+
+Set `CHAT_RETENTION_DAYS` (e.g. `90`). A hourly job deletes older chats/messages when enabled.
+
+### Alerts
 
 ```
 EMAIL_PROVIDER=resend
 EMAIL_API_KEY=re_xxx
-EMAIL_FROM=Support <you@yourdomain.com>
-ALERT_EMAILS=you@company.com,other@company.com
-PUBLIC_URL=https://your-app.onrender.com
+EMAIL_FROM=Support <you@domain.com>
+ALERT_EMAILS=ops@company.com
+PUBLIC_URL=https://your-api.onrender.com
 ```
 
-Admin → Settings → **Send test alert** (API: `POST /api/ops/alerts/test`).
+Test: `POST /api/ops/alerts/test` (admin session).
 
-## Admin privacy / WhatsApp settings
+### Multi-instance SSO
 
-Store via `PUT /api/admin/settings`:
-
-- `privacy_text`, `privacy_url`
-- `whatsapp_number` (digits / international), `whatsapp_prefill`
-- `uploads_enabled` (`0` or `1`)
-
-## Tests
-
-```bash
-npm test
-```
+OAuth `state` and one-time dashboard codes are written to the database so any Render instance can complete the login.
 
 ## Go-live checklist
 
-1. Set strong `JWT_SECRET` and change admin password  
-2. Set `DATA_DIR` on a disk (or external DB strategy)  
-3. Configure `ALERT_EMAILS` + email API  
-4. Add Q&A and/or Documents content  
-5. Set privacy text/URL  
-6. Embed `<script src="https://YOUR_HOST/widget.js"></script>`  
-7. Test: quote flow, offline call-back, complaint, privacy tick  
+1. Strong `JWT_SECRET` + `EMERGENCY_RESET_SECRET`  
+2. `CORS_ORIGINS` = exact Vercel origin(s)  
+3. `ADMIN_PASSWORD` only via env/seed — change after first login  
+4. `DATA_DIR` disk and/or `DATABASE_URL`  
+5. `ALERT_EMAILS` + email API  
+6. `ADMIN_SERVICE_KEY` matched on portal  
+7. Embed widget with `data-api` / `SUPPORT_API_URL`  
+8. Test login, SSO, complaint, offline call-back, agent revoke  

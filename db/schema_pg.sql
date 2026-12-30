@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS users (
   sso_provider TEXT,
   sso_sub TEXT,
   online INTEGER DEFAULT 0,
+  disabled INTEGER DEFAULT 0,
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
@@ -145,6 +146,19 @@ CREATE TABLE IF NOT EXISTS canned_replies (
   owner_id INTEGER,
   is_shared INTEGER DEFAULT 1,
   created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS sso_oauth_states (
+  state TEXT PRIMARY KEY,
+  provider TEXT NOT NULL,
+  exp_ms BIGINT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS sso_once_codes (
+  code TEXT PRIMARY KEY,
+  token TEXT NOT NULL,
+  user_json TEXT NOT NULL,
+  exp_ms BIGINT NOT NULL
 );
 
 CREATE INDEX IF NOT EXISTS idx_chats_status ON chats(status);
