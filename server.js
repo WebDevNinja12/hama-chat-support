@@ -21,6 +21,7 @@ const authRoutes = require('./routes/auth');
 const adminRoutes = require('./routes/admin');
 const documentRoutes = require('./routes/documents');
 const opsRoutes = require('./routes/ops');
+const enterpriseRoutes = require('./routes/enterprise');
 
 const app = express();
 const server = http.createServer(app);
@@ -40,11 +41,9 @@ function allowedOrigins() {
 
 const corsOptions = {
   origin(origin, cb) {
-    // Non-browser / same-origin requests may omit Origin
     if (!origin) return cb(null, true);
     const allowed = allowedOrigins();
     if (!allowed.length) {
-      // Fail closed for credentialed browser calls when no allowlist is configured
       console.warn('[cors] CORS_ORIGINS/FRONTEND_URL empty — rejecting origin', origin);
       return cb(new Error('CORS not configured'));
     }
@@ -74,7 +73,7 @@ const io = new Server(server, {
 
 app.use(
   helmet({
-    contentSecurityPolicy: false, // widget + dashboard embeds; tighten when frontend is unified
+    contentSecurityPolicy: false,
     crossOriginResourcePolicy: { policy: 'cross-origin' },
     crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
     referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
@@ -94,6 +93,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/documents', documentRoutes);
 app.use('/api/ops', opsRoutes);
+app.use('/api/enterprise', enterpriseRoutes);
 
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', company: 'Hama Enterprise Ng', time: new Date().toISOString() });
@@ -196,9 +196,6 @@ function clientIp(socket) {
 
 io.use(socketAuth);
 
-// Socket handlers unchanged in behavior — truncated import of original handlers via requiring
-// the previous inline block is large; keep connection logic by re-reading pattern below.
-
 io.on('connection', (socket) => {
   if (socket.user) {
     agentSockets.set(socket.user.id, socket.id);
@@ -209,17 +206,7 @@ io.on('connection', (socket) => {
     try {
       const openChats = db
         .prepare(
-          `
-        SELECT * FROM chats
-        WHERE status IN ('bot', 'needs_attention', 'with_agent')
-           OR datetime(updated_at) >= datetime('now', '-14 days')
-        ORDER BY CASE
-          WHEN is_complaint = 1 AND status = 'needs_attention' THEN 0
-          WHEN status = 'needs_attention' THEN 1
-          WHEN status = 'with_agent' THEN 2
-          WHEN status = 'bot' THEN 3 ELSE 4 END,
-          updated_at DESC LIMIT 150
-      `
+          `\n        SELECT * FROM chats\n        WHERE status IN ('bot', 'needs_attention', 'with_agent')\n           OR datetime(updated_at) >= datetime('now', '-14 days')\n        ORDER BY CASE\n          WHEN is_complaint = 1 AND status = 'needs_attention' THEN 0\n          WHEN status = 'needs_attention' THEN 1\n          WHEN status = 'with_agent' THEN 2\n          WHEN status = 'bot' THEN 3 ELSE 4 END,\n          updated_at DESC LIMIT 150\n      `
         )
         .all();
       socket.emit('chats:list', openChats);
