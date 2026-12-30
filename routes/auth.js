@@ -5,24 +5,15 @@ const rateLimit = require('express-rate-limit');
 const db = require('../db');
 const { generateToken, authRequired } = require('../middleware/auth');
 const sso = require('../utils/sso');
+const ssoStore = require('../utils/sso_store');
 const { assertSupportNotLocked } = require('../utils/portal-lock');
 
 const router = express.Router();
 
-/** One-time SSO exchange codes (not JWTs in the URL) */
-const ssoCodes = new Map();
-
-function putSsoCode(token, user) {
-  const code = crypto.randomBytes(24).toString('hex');
-  ssoCodes.set(code, { token, user, exp: Date.now() + 60_000 });
-  setTimeout(() => ssoCodes.delete(code), 65_000);
-  return code;
-}
-
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 30,
-  message: { error: 'Too many login attempts, please try again later' }
+  message: { error: 'Too many login attempts, please try again later' },
 });
 
 function frontendBase() {
@@ -73,6 +64,10 @@ function findUserByUsername(username) {
   }
 }
 
+function isDisabled(user) {
+  return user && (Number(user.disabled) === 1 || user.disabled === true);
+}
+
 /** Emergency admin password reset — requires EMERGENCY_RESET_SECRET (not JWT_SECRET). */
 router.post('/emergency-reset', loginLimiter, (req, res) => {
   try {
@@ -97,11 +92,11 @@ router.post('/emergency-reset', loginLimiter, (req, res) => {
     let user = findUserByUsername(uname);
     if (!user) {
       db.prepare(
-        'INSERT INTO users (username, password_hash, name, role) VALUES (?, ?, ?, ?)'
+        'INSERT INTO users (username, password_hash, name, role, disabled) VALUES (?, ?, ?, ?, 0)'
       ).run(uname, hash, 'System Admin', 'admin');
       return res.json({ success: true, message: 'Admin created', username: uname });
     }
-    db.prepare('UPDATE users SET password_hash = ?, role = ? WHERE id = ?').run(
+    db.prepare('UPDATE users SET password_hash = ?, role = ?, disabled = 0 WHERE id = ?').run(
       hash,
       'admin',
       user.id
@@ -114,10 +109,15 @@ router.post('/emergency-reset', loginLimiter, (req, res) => {
 });
 
 function finishSsoRedirect(res, user) {
+  if (isDisabled(user)) {
+    return res.redirect(
+      dashboardRedirect('sso_error=' + encodeURIComponent('Account disabled'))
+    );
+  }
   db.prepare('UPDATE users SET online = 1 WHERE id = ?').run(user.id);
   const token = generateToken(user);
   setSessionCookie(res, token);
-  const code = putSsoCode(token, {
+  const code = ssoStore.putOnceCode(token, {
     id: user.id,
     username: user.username,
     name: user.name,
@@ -125,19 +125,16 @@ function finishSsoRedirect(res, user) {
     email: user.email || null,
   });
   res.set('Cache-Control', 'no-store');
-  // No JWT in the URL — only a one-time code
   return res.redirect(302, dashboardRedirect('sso=1&code=' + encodeURIComponent(code)));
 }
 
-/** Exchange one-time SSO code for token (for dashboards that still use Bearer). */
+/** Exchange one-time SSO code for token (DB-backed; multi-instance safe). */
 router.post('/sso-exchange', loginLimiter, (req, res) => {
   const code = String((req.body && req.body.code) || '');
-  const entry = ssoCodes.get(code);
-  if (!entry || entry.exp < Date.now()) {
-    ssoCodes.delete(code);
+  const entry = ssoStore.consumeOnceCode(code);
+  if (!entry) {
     return res.status(401).json({ error: 'Invalid or expired code' });
   }
-  ssoCodes.delete(code);
   setSessionCookie(res, entry.token);
   return res.json({ token: entry.token, user: entry.user });
 });
@@ -168,7 +165,6 @@ router.get('/central-sso', async (req, res) => {
       return res.status(401).json({ error: 'Invalid signature' });
     }
 
-    // Prefer mapping by email claim when portal sends it
     const claimEmail = String(req.query.email || '').toLowerCase().trim();
     let user = null;
     if (claimEmail) {
@@ -177,9 +173,7 @@ router.get('/central-sso', async (req, res) => {
       } catch (_) {}
       if (!user) {
         try {
-          user = db
-            .prepare('SELECT * FROM users WHERE lower(username) = ? LIMIT 1')
-            .get(claimEmail);
+          user = db.prepare('SELECT * FROM users WHERE lower(username) = ? LIMIT 1').get(claimEmail);
         } catch (_) {}
       }
     }
@@ -190,6 +184,9 @@ router.get('/central-sso', async (req, res) => {
       return res.status(500).json({
         error: 'No staff user. Seed an admin; do not rely on implicit first-user promotion.',
       });
+    }
+    if (isDisabled(user)) {
+      return res.status(403).json({ error: 'Account disabled' });
     }
     return finishSsoRedirect(res, user);
   } catch (err) {
@@ -238,10 +235,12 @@ router.get('/sso/callback', loginLimiter, async (req, res) => {
       email: result.user.email || null,
     };
     setSessionCookie(res, result.token);
-    const once = putSsoCode(result.token, user);
+    const once = ssoStore.putOnceCode(result.token, user);
     return res.redirect(302, dashboardRedirect('sso=1&code=' + encodeURIComponent(once)));
   } catch (err) {
-    return res.redirect(dashboardRedirect('sso_error=' + encodeURIComponent(err.message || 'SSO failed')));
+    return res.redirect(
+      dashboardRedirect('sso_error=' + encodeURIComponent(err.message || 'SSO failed'))
+    );
   }
 });
 
@@ -260,6 +259,9 @@ router.post('/login', loginLimiter, async (req, res) => {
   const user = findUserByUsername(username);
   if (!user || !user.password_hash || !bcrypt.compareSync(password, user.password_hash)) {
     return res.status(401).json({ error: 'Invalid credentials' });
+  }
+  if (isDisabled(user)) {
+    return res.status(403).json({ error: 'Account disabled' });
   }
   try {
     db.prepare('UPDATE users SET online = 1 WHERE id = ?').run(user.id);
@@ -282,10 +284,7 @@ router.post('/logout', authRequired, (req, res) => {
   try {
     db.prepare('UPDATE users SET online = 0 WHERE id = ?').run(req.user.id);
   } catch (_) {}
-  res.append(
-    'Set-Cookie',
-    'agent_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0'
-  );
+  res.append('Set-Cookie', 'agent_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0');
   res.json({ success: true });
 });
 

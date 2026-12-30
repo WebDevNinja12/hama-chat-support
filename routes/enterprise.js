@@ -38,29 +38,47 @@ function requireServiceKey(req, res) {
   return true;
 }
 
-/** GET /api/enterprise/users */
+function mapUser(u) {
+  const active = Number(u.disabled) !== 1;
+  return {
+    id: u.id,
+    email: u.email || `${u.username}@support.local`,
+    name: u.name || u.username,
+    userId: u.username,
+    username: u.username,
+    role: u.role,
+    online: !!u.online,
+    isActive: active,
+    status: active ? 'ACTIVE' : 'DISABLED',
+  };
+}
+
+/** GET /api/enterprise/users — portal lists support agents */
 router.get('/users', (req, res) => {
   if (!requireServiceKey(req, res)) return;
   try {
     const rows = db
-      .prepare('SELECT id, username, name, role, email, online FROM users ORDER BY username ASC')
+      .prepare(
+        'SELECT id, username, name, role, email, online, disabled FROM users ORDER BY username ASC'
+      )
       .all();
-    res.json({
-      users: rows.map((u) => ({
-        email: u.email || `${u.username}@support.local`,
-        name: u.name || u.username,
-        userId: u.username,
-        role: u.role,
-        isActive: true,
-        status: 'ACTIVE',
-      })),
-    });
+    res.json({ users: rows.map(mapUser) });
   } catch (e) {
-    res.status(500).json({ error: e.message || 'list failed' });
+    // Fallback if disabled column missing on old DB
+    try {
+      const rows = db
+        .prepare('SELECT id, username, name, role, email, online FROM users ORDER BY username ASC')
+        .all();
+      res.json({
+        users: rows.map((u) => mapUser({ ...u, disabled: 0 })),
+      });
+    } catch (e2) {
+      res.status(500).json({ error: e2.message || 'list failed' });
+    }
   }
 });
 
-/** POST /api/enterprise/users — REVOKE sets a disabled flag via password wipe marker if no is_active column */
+/** POST /api/enterprise/users — REVOKE | REACTIVATE */
 router.post('/users', (req, res) => {
   if (!requireServiceKey(req, res)) return;
   try {
@@ -68,10 +86,9 @@ router.post('/users', (req, res) => {
       .toLowerCase()
       .trim();
     const action = String((req.body && req.body.action) || 'REVOKE').toUpperCase();
-    if (!email.includes('@') && !email) {
+    if (!email) {
       return res.status(400).json({ error: 'email required' });
     }
-    // Match by email or username local-part
     const local = email.split('@')[0];
     let user =
       db.prepare('SELECT * FROM users WHERE lower(email) = ? LIMIT 1').get(email) ||
@@ -79,16 +96,29 @@ router.post('/users', (req, res) => {
     if (!user) {
       return res.json({ ok: true, message: 'no support user' });
     }
-    if (action === 'REVOKE') {
-      // Soft-disable: set unusable password hash
-      const dead = bcrypt.hashSync(crypto.randomBytes(24).toString('hex'), 10);
-      db.prepare('UPDATE users SET password_hash = ?, online = 0 WHERE id = ?').run(dead, user.id);
+    if (action === 'REVOKE' || action === 'DISABLE') {
+      const dead = bcrypt.hashSync(crypto.randomBytes(24).toString('hex'), 12);
+      try {
+        db.prepare('UPDATE users SET password_hash = ?, online = 0, disabled = 1 WHERE id = ?').run(
+          dead,
+          user.id
+        );
+      } catch (_) {
+        db.prepare('UPDATE users SET password_hash = ?, online = 0 WHERE id = ?').run(dead, user.id);
+      }
       return res.json({ ok: true, message: `Support access revoked for ${user.username}` });
     }
-    return res.json({
-      ok: true,
-      message: 'REACTIVATE: set a new password via emergency-reset for this user',
-    });
+    if (action === 'REACTIVATE' || action === 'ENABLE') {
+      try {
+        db.prepare('UPDATE users SET disabled = 0 WHERE id = ?').run(user.id);
+      } catch (_) {}
+      return res.json({
+        ok: true,
+        message:
+          'Account re-enabled. Set a new password via emergency-reset or admin reset-password.',
+      });
+    }
+    return res.status(400).json({ error: 'Unknown action. Use REVOKE or REACTIVATE.' });
   } catch (e) {
     res.status(500).json({ error: e.message || 'revoke failed' });
   }
