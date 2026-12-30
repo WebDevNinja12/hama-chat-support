@@ -46,6 +46,7 @@ function initSqliteSchema() {
       sso_provider TEXT,
       sso_sub TEXT,
       online INTEGER DEFAULT 0,
+      disabled INTEGER DEFAULT 0,
       created_at TEXT DEFAULT (datetime('now'))
     );
     CREATE TABLE IF NOT EXISTS chats (
@@ -117,13 +118,29 @@ function initSqliteSchema() {
       FOREIGN KEY (document_id) REFERENCES documents(id) ON DELETE CASCADE
     );
   `);
+  try {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS sso_oauth_states (
+        state TEXT PRIMARY KEY,
+        provider TEXT NOT NULL,
+        exp_ms INTEGER NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS sso_once_codes (
+        code TEXT PRIMARY KEY,
+        token TEXT NOT NULL,
+        user_json TEXT NOT NULL,
+        exp_ms INTEGER NOT NULL
+      );
+    `);
+  } catch (_) {}
   const alters = [
     'ALTER TABLE messages ADD COLUMN source_label TEXT',
     'ALTER TABLE chats ADD COLUMN is_complaint INTEGER DEFAULT 0',
     'ALTER TABLE chats ADD COLUMN complaint_preview TEXT',
     'ALTER TABLE users ADD COLUMN email TEXT',
     'ALTER TABLE users ADD COLUMN sso_provider TEXT',
-    'ALTER TABLE users ADD COLUMN sso_sub TEXT'
+    'ALTER TABLE users ADD COLUMN sso_sub TEXT',
+    'ALTER TABLE users ADD COLUMN disabled INTEGER DEFAULT 0'
   ];
   for (const sql of alters) {
     try { db.exec(sql); } catch (_) {}
@@ -144,9 +161,8 @@ function countUsers() {
 
 function ensureAdmin() {
   const username = (process.env.ADMIN_USERNAME || 'admin').trim().toLowerCase();
-  const password = process.env.ADMIN_PASSWORD || 'hama123';
-  const hash = bcrypt.hashSync(password, 10);
   const forceReset = process.env.RESET_ADMIN_PASSWORD === '1' || process.env.RESET_ADMIN_PASSWORD === 'true';
+  const isLive = process.env.NODE_ENV === 'production' || !!process.env.RENDER;
 
   let admin;
   try {
@@ -160,14 +176,39 @@ function ensureAdmin() {
     }
   }
 
+  function resolvePassword() {
+    const p = process.env.ADMIN_PASSWORD;
+    if (p && String(p).length >= 10) return String(p);
+    if (isLive) {
+      const crypto = require('crypto');
+      const generated = crypto.randomBytes(18).toString('base64url');
+      console.warn('[boot] ADMIN_PASSWORD unset — generated one-time admin password (log once):');
+      console.warn('[boot] username=%s password=%s', username, generated);
+      console.warn('[boot] Set ADMIN_PASSWORD for next deploy; remove RESET_ADMIN_PASSWORD after login.');
+      return generated;
+    }
+    return null;
+  }
+
   if (!admin) {
+    const password = resolvePassword();
+    if (!password) {
+      console.warn('No admin user and ADMIN_PASSWORD not set (dev). Run: ADMIN_PASSWORD=... npm run seed');
+      return;
+    }
+    const hash = bcrypt.hashSync(password, 12);
     console.log('No admin user — creating username:', username);
     try {
-      db.prepare(
-        'INSERT INTO users (username, password_hash, name, role) VALUES (?, ?, ?, ?)'
-      ).run(username, hash, process.env.ADMIN_NAME || 'System Admin', 'admin');
-      console.log('Admin created. Login with username:', username);
-      console.log('Password is ADMIN_PASSWORD env, or default hama123 if that env is not set.');
+      try {
+        db.prepare(
+          'INSERT INTO users (username, password_hash, name, role, disabled) VALUES (?, ?, ?, ?, 0)'
+        ).run(username, hash, process.env.ADMIN_NAME || 'System Admin', 'admin');
+      } catch (_) {
+        db.prepare(
+          'INSERT INTO users (username, password_hash, name, role) VALUES (?, ?, ?, ?)'
+        ).run(username, hash, process.env.ADMIN_NAME || 'System Admin', 'admin');
+      }
+      console.log('Admin created. Username:', username);
     } catch (e) {
       console.error('Failed to create admin:', e.message);
     }
@@ -175,10 +216,22 @@ function ensureAdmin() {
   }
 
   if (forceReset) {
+    const password = process.env.ADMIN_PASSWORD;
+    if (!password || String(password).length < 10) {
+      console.error('RESET_ADMIN_PASSWORD=1 requires ADMIN_PASSWORD (min 10 chars). No default applied.');
+      return;
+    }
     try {
-      db.prepare('UPDATE users SET password_hash = ?, role = ? WHERE id = ?').run(hash, 'admin', admin.id);
+      const hash = bcrypt.hashSync(String(password), 12);
+      try {
+        db.prepare('UPDATE users SET password_hash = ?, role = ?, disabled = 0 WHERE id = ?').run(
+          hash, 'admin', admin.id
+        );
+      } catch (_) {
+        db.prepare('UPDATE users SET password_hash = ?, role = ? WHERE id = ?').run(hash, 'admin', admin.id);
+      }
       console.log('RESET_ADMIN_PASSWORD=1 — admin password reset for:', username);
-      console.log('Remove RESET_ADMIN_PASSWORD from Render env after you log in successfully.');
+      console.log('Remove RESET_ADMIN_PASSWORD from env after you log in.');
     } catch (e) {
       console.error('Failed to reset admin password:', e.message);
     }
