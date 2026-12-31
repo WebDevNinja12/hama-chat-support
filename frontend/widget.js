@@ -92,6 +92,31 @@
     .hama-offline-form button { background: ${BRAND.accent}; color: white; border: none; padding: 8px 14px; border-radius: 6px; cursor: pointer; }
     .hama-wa { display: none; margin-top: 8px; }
     .hama-wa a { display: block; text-align: center; background: #25D366; color: white; text-decoration: none; padding: 10px; border-radius: 8px; font-weight: 600; font-size: 14px; }
+    #hama-chat-btn{width:62px;height:62px;background:linear-gradient(145deg,${BRAND.primary},${BRAND.primaryDark});box-shadow:0 10px 28px rgba(13,115,119,.32);transition:transform .18s,box-shadow .18s}
+    #hama-chat-btn:hover{transform:translateY(-3px);box-shadow:0 14px 32px rgba(13,115,119,.4)}
+    #hama-chat-btn:focus-visible,.hama-close:focus-visible,.hama-send:focus-visible,.hama-preform button:focus-visible{outline:3px solid #E8C547;outline-offset:3px}
+    #hama-chat-window{border-radius:22px;box-shadow:0 24px 70px rgba(15,23,42,.24);border-color:#DCE5ED}
+    .hama-header{padding:17px 18px;background:linear-gradient(135deg,${BRAND.primaryDark},${BRAND.primary})}
+    .hama-header h3{font-size:16px;letter-spacing:-.02em}
+    .hama-header p{font-size:12px;letter-spacing:.01em}
+    .hama-body{background:linear-gradient(180deg,#F8FAFC,#F1F5F9);padding:18px}
+    .hama-bubble{padding:11px 15px;border-radius:16px;box-shadow:0 2px 5px rgba(15,23,42,.045)}
+    .hama-msg.customer .hama-bubble{background:linear-gradient(135deg,${BRAND.primary},${BRAND.primaryDark})}
+    .hama-footer{padding:14px;background:#fff}
+    .hama-input-row input{min-height:44px;border-radius:14px;padding:11px 15px}
+    .hama-input-row input:focus,.hama-preform input:focus,.hama-preform select:focus{outline:0;border-color:${BRAND.primary};box-shadow:0 0 0 3px rgba(13,115,119,.12)}
+    .hama-send{width:44px;height:44px;border-radius:14px;transition:transform .16s,filter .16s}
+    .hama-send:hover,.hama-preform button.primary:hover{filter:brightness(1.08);transform:translateY(-1px)}
+    .hama-preform{padding:22px 18px}
+    .hama-preform h4{font-size:20px;letter-spacing:-.03em;color:${BRAND.text}}
+    .hama-preform p{line-height:1.55}
+    .hama-preform input,.hama-preform select{min-height:44px;border-radius:11px;padding:11px 13px}
+    .hama-preform button.primary{border-radius:12px;min-height:46px}
+    .hama-quick button{padding:8px 13px;border-radius:999px;transition:background .15s,color .15s}
+    .hama-quick button:hover{background:${BRAND.primary};color:#fff}
+    .hama-close{width:36px;height:36px;border-radius:10px;font-size:25px}
+    .hama-close:hover{background:rgba(255,255,255,.14)}
+    @media(max-width:480px){#hama-chat-btn{right:16px;bottom:16px;width:56px;height:56px}#hama-chat-window{border-radius:0}}
     @media (max-width: 480px) { #hama-chat-window { bottom: 0; right: 0; width: 100%; height: 100%; max-height: 100%; border-radius: 0; } }
   `;
   document.head.appendChild(style);
