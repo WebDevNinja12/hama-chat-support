@@ -128,3 +128,70 @@ th,td{padding:10px 8px;border-bottom:1px solid var(--b);text-align:left;vertical
   .main{flex-direction:column}
   .sidebar{width:100%;max-height:38vh;border-right:0;border-bottom:1px solid var(--b)}
 }
+
+
+/* UI refresh — clearer hierarchy, calmer surfaces and responsive controls */
+body{letter-spacing:-.01em}
+#login{background:radial-gradient(700px 420px at 12% 8%,rgba(59,130,246,.24),transparent 60%),linear-gradient(145deg,#07172c 0%,#102d52 58%,#0b1f3a 100%)}
+.card{padding:clamp(24px,4vw,38px);border:1px solid rgba(255,255,255,.12);border-top:4px solid var(--gold);border-radius:22px}
+.card h1{font-size:1.55rem;letter-spacing:-.04em}
+.card .sub{line-height:1.55}
+.field input,.row input,.row select,.row textarea,.compose textarea{transition:border-color .18s,box-shadow .18s}
+.field input:focus,.row input:focus,.row select:focus,.row textarea:focus,.compose textarea:focus{outline:0;border-color:var(--blue-soft);box-shadow:0 0 0 3px rgba(59,130,246,.13)}
+#login-btn,.btn,.compose button,.nav button,.acts button{transition:transform .16s,background .16s,box-shadow .16s}
+#login-btn:hover,.btn:hover,.compose button:hover{transform:translateY(-1px);box-shadow:0 6px 16px rgba(29,78,216,.18)}
+header{min-height:68px;padding:12px clamp(14px,2vw,28px);box-shadow:0 4px 18px rgba(4,15,31,.12);position:relative;z-index:2}
+header h1{font-size:1.12rem;letter-spacing:-.025em}
+.nav{gap:8px}
+.nav button{padding:9px 13px;border:1px solid rgba(255,255,255,.12)}
+.nav button:focus-visible,.tabs button:focus-visible,.item:focus-visible{outline:2px solid var(--gold-soft);outline-offset:2px}
+.sidebar{width:min(360px,32vw);min-width:280px;box-shadow:4px 0 18px rgba(15,23,42,.035);z-index:1}
+.tabs{padding:7px;gap:6px;background:var(--c)}
+.tabs button{border-radius:10px;padding:10px}
+.tabs button.active{background:rgba(29,78,216,.08);box-shadow:inset 0 -2px 0 var(--gold)}
+.list{scrollbar-width:thin}
+.item{padding:14px 16px;transition:background .16s,border-color .16s}
+.item:hover,.item.active{background:rgba(59,130,246,.075)}
+.item.active{box-shadow:inset 3px 0 0 var(--blue)}
+.n{font-size:.92rem}
+.badge{padding:4px 8px;letter-spacing:.035em}
+.panel-chat{background:linear-gradient(180deg,var(--bg),color-mix(in srgb,var(--bg) 92%,var(--blue) 8%))}
+.ch{padding:14px 18px;box-shadow:0 2px 8px rgba(15,23,42,.035)}
+.acts button{padding:9px 13px}
+.msgs{padding:clamp(14px,2vw,24px)}
+.bubble{padding:11px 15px;box-shadow:0 1px 2px rgba(15,23,42,.04)}
+.compose{padding:14px 16px;box-shadow:0 -4px 16px rgba(15,23,42,.035)}
+.compose textarea{min-height:50px}
+.panel{padding:clamp(16px,2vw,26px);background:var(--bg)}
+.panel h2{font-size:1.35rem;letter-spacing:-.035em;margin-bottom:18px!important}
+.box{padding:18px;border-radius:18px;box-shadow:0 4px 18px rgba(15,23,42,.035)}
+.box h3{font-size:1.02rem;letter-spacing:-.02em}
+.st{padding:17px;border-radius:16px;box-shadow:0 3px 14px rgba(15,23,42,.035)}
+.st .num{font-size:1.7rem;letter-spacing:-.04em}
+table th{font-size:.72rem;text-transform:uppercase;letter-spacing:.055em;color:var(--m);background:rgba(100,116,139,.06)}
+table td,table th{padding:12px 10px}
+.btn.d{background:#b91c1c}
+@media(max-width:768px){
+  #app{height:100dvh}
+  header{align-items:flex-start}
+  .nav{width:100%;overflow-x:auto;flex-wrap:nowrap;padding-bottom:3px}
+  .nav span{white-space:nowrap}
+  .nav button{white-space:nowrap;flex:0 0 auto}
+  .main{min-height:0}
+  .sidebar{width:100%;min-width:0;max-height:32dvh}
+  .panel-chat{min-height:0}
+  .panel{min-height:0}
+  .acts{width:100%}
+  .acts button{flex:1}
+}
+@media(max-width:480px){
+  .card{padding:24px 20px}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .row>*{max-width:100%}
+  .panel{padding:13px}
+  .box{padding:14px}
+  .compose{padding:10px}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}
+}
