@@ -41,17 +41,21 @@ function allowedOrigins() {
 
 const corsOptions = {
   origin(origin, cb) {
+    // Never pass Error to cb — cors package turns that into HTTP 500 and the
+    // browser reports a network failure ("API offline") instead of a clean CORS block.
     if (!origin) return cb(null, true);
     const allowed = allowedOrigins();
     if (!allowed.length) {
       console.warn('[cors] CORS_ORIGINS/FRONTEND_URL empty — rejecting origin', origin);
-      return cb(new Error('CORS not configured'));
+      return cb(null, false);
     }
     if (allowed.includes('*')) {
-      return cb(new Error('Wildcard CORS is not allowed'));
+      console.warn('[cors] Wildcard CORS is not allowed');
+      return cb(null, false);
     }
     if (allowed.includes(origin)) return cb(null, true);
-    return cb(new Error('Origin not allowed'));
+    console.warn('[cors] Origin not allowed:', origin);
+    return cb(null, false);
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
@@ -497,60 +501,40 @@ async function handleBotReply(chatId, userMessage, chat) {
     emitBotMessages(chatId, [start.message], { quickReplies: start.quickReplies });
     return;
   }
-  const history = db
-    .prepare(
-      'SELECT sender_type, content FROM messages WHERE chat_id = ? ORDER BY created_at DESC LIMIT 10'
-    )
-    .all(chatId)
-    .reverse();
-  const reply = await bot.getBotReply(userMessage, history);
-  if (reply.type === 'complaint' || reply.type === 'escalate') {
-    if (reply.type === 'complaint') {
-      db.prepare(
-        `UPDATE chats SET status = 'needs_attention', is_complaint = 1, complaint_preview = ?, updated_at = datetime('now') WHERE id = ?`
-      ).run((userMessage || '').slice(0, 500), chatId);
-    } else {
-      db.prepare(
-        `UPDATE chats SET status = 'needs_attention', updated_at = datetime('now') WHERE id = ?`
-      ).run(chatId);
-    }
-    const texts = reply.messages || [reply.message];
-    emitBotMessages(chatId, texts, {
-      widgetStatus: reply.widgetStatus,
-      agentsOnline: reply.agentsOnline,
-    });
+
+  const agentsOnline = agentSockets.size > 0;
+  const result = await bot.reply(userMessage, { agentsOnline, chatId });
+
+  if (result.escalate) {
+    db.prepare(
+      `UPDATE chats SET status = 'needs_attention', is_complaint = ?, updated_at = datetime('now') WHERE id = ?`
+    ).run(result.isComplaint ? 1 : 0, chatId);
     const updated = db.prepare('SELECT * FROM chats WHERE id = ?').get(chatId);
     io.to('agents').emit('chat:updated', updated);
-    io.to('agents').emit('chat:escalated', updated);
+    io.to('agents').emit('chat:needs-attention', updated);
     alerts
       .notifyStaff({
-        type: reply.type === 'complaint' ? 'Complaint' : 'Needs attention',
+        type: result.isComplaint ? 'Complaint' : 'Chat needs attention',
         chatId,
         name: chat.customer_name,
         contact: chat.customer_contact,
         message: userMessage,
-        reason: reply.reason || reply.type,
+        reason: result.isComplaint ? 'complaint' : 'escalate',
       })
       .catch(() => {});
-    return;
   }
-  if (reply.type === 'miss') store.recordUnanswered(userMessage, chatId);
-  emitBotMessages(chatId, [reply.message], {
-    source: reply.source,
-    sourceType: reply.sourceType,
-    quickReplies: reply.quickReplies,
+
+  emitBotMessages(chatId, result.messages || [result.message], {
+    source: result.source,
+    sourceType: result.sourceType,
+    quickReplies: result.quickReplies,
+    widgetStatus: result.widgetStatus,
+    agentsOnline: result.agentsOnline,
   });
 }
 
-setInterval(() => {
-  try {
-    const r = store.runRetention();
-    if (r.deleted) console.log('Retention deleted chats:', r.deleted);
-  } catch (_) {}
-}, 60 * 60 * 1000);
-
 server.listen(PORT, () => {
-  console.log(`Hama API on port ${PORT}`);
+  console.log(`Hama chat API listening on :${PORT}`);
   console.log(`FRONTEND_URL: ${process.env.FRONTEND_URL || '(not set)'}`);
-  console.log(`DATABASE_URL: ${process.env.DATABASE_URL ? 'set' : 'not set (SQLite)'}`);
+  console.log(`CORS_ORIGINS: ${process.env.CORS_ORIGINS || process.env.FRONTEND_URL || '(not set)'}`);
 });
